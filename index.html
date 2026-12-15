@@ -287,7 +287,104 @@ function loadSample(){records=[
 function templateRows(){return [['Level','Cell_ID','Category','KPI_Name','Unit','Direction','Pre_Value','Post_Value','Threshold_Pct','Trial_Role'],['Network','','Throughput','DL User Throughput','Mbps','Higher',45,52,''],['Cell','CELL_001','Throughput','DL User Throughput','Mbps','Higher',40,47,''],['Cell','CELL_002','Throughput','DL User Throughput','Mbps','Higher',50,56,'']]}
 function downloadTemplate(){if(!window.XLSX){alert('Excel library is not available. Check your internet connection.');return}let ws=XLSX.utils.aoa_to_sheet(templateRows());let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'KPI_Data');XLSX.writeFile(wb,'Feature_Trial_KPI_Template.xlsx')}
 function exportExcel(){if(!window.XLSX){alert('Excel library is not available.');return}let rows=records.map(r=>({Level:r.level,Cell_ID:r.cell,Category:r.category,KPI_Name:r.kpi,Unit:r.unit,Direction:r.direction==='higher'?'Higher':'Lower',Pre_Value:r.pre,Post_Value:r.post,Threshold_Pct:r.threshold??'',Trial_Role:r.role||'Monitor'}));let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'KPI_Data');XLSX.writeFile(wb,'Feature_Trial_Results.xlsx')}
-$('excelFile').addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;if(!window.XLSX){$('importMsg').textContent='Excel library not loaded. Check internet connection.';return}try{let data=await f.arrayBuffer(),wb=XLSX.read(data),ws=wb.Sheets[wb.SheetNames[0]],rows=XLSX.utils.sheet_to_json(ws,{defval:''});let added=0;rows.forEach(x=>{let level=String(x.Level||'').trim().toLowerCase()==='cell'?'Cell':'Network',pre=Number(x.Pre_Value),post=Number(x.Post_Value),kpi=String(x.KPI_Name||'').trim(),cell=String(x.Cell_ID||'').trim();if(!kpi||x.Pre_Value===''||x.Post_Value===''||!Number.isFinite(pre)||!Number.isFinite(post)||(level==='Cell'&&!cell))return;let d=String(x.Direction||'Higher').toLowerCase();records.push({id:Date.now()+Math.random(),level,cell,category:String(x.Category||'Other'),kpi,unit:String(x.Unit||''),direction:d.startsWith('l')?'lower':'higher',pre,post,threshold:x.Threshold_Pct===''||x.Threshold_Pct===undefined?null:Number(x.Threshold_Pct),role:['target','guardrail','monitor'].includes(String(x.Trial_Role||'Monitor').toLowerCase())?String(x.Trial_Role||'Monitor').replace(/^./,c=>c.toUpperCase()):'Monitor'});added++});render();$('importMsg').textContent=`Imported ${added} valid observation(s). Invalid or incomplete rows were skipped.`}catch(err){$('importMsg').textContent='Could not read this file. Please use the supplied Excel template.'}});
+function normalizeHeader(value){return String(value??'').trim().toLowerCase().replace(/[\\s_-]+/g,'');}
+function normalizeDirection(value){
+ const v=String(value??'').trim().toLowerCase().replace(/\\s+/g,' ');
+ if(['higher','higher is better','high','up'].includes(v))return 'higher';
+ if(['lower','lower is better','low','down'].includes(v))return 'lower';
+ return null;
+}
+function normalizeRole(value){
+ const v=String(value??'').trim().toLowerCase();
+ if(!v)return 'Monitor';
+ if(v==='target')return 'Target';
+ if(v==='guardrail'||v==='critical guardrail')return 'Guardrail';
+ if(v==='monitor'||v==='monitor only')return 'Monitor';
+ return null;
+}
+function observationKey(r){
+ return [r.level,String(r.cell||'').trim().toUpperCase(),String(r.kpi||'').trim().toLowerCase()].join('|');
+}
+function validateKpiWorksheet(ws){
+ const matrix=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true,blankrows:false});
+ if(!matrix.length)return {valid:[],errors:['The worksheet is empty.'],network:0,cells:0};
+ const header=matrix[0].map(normalizeHeader),positions={};
+ header.forEach((h,i)=>{if(h){if(positions[h]!==undefined)positions[h]=-1;else positions[h]=i;}});
+ const required=['level','kpiname','direction','prevalue','postvalue'];
+ const missing=required.filter(k=>positions[k]===undefined);
+ const duplicateHeaders=Object.keys(positions).filter(k=>positions[k]===-1);
+ const headerErrors=[];
+ if(missing.length)headerErrors.push('Missing required column(s): '+missing.join(', ')+'. Use the supplied Excel template.');
+ if(duplicateHeaders.length)headerErrors.push('Duplicate column header(s): '+duplicateHeaders.join(', ')+'.');
+ if(headerErrors.length)return {valid:[],errors:headerErrors,network:0,cells:0};
+ const get=(row,key)=>positions[key]===undefined?'':row[positions[key]]??'';
+ const valid=[],errors=[],seen=new Set();
+ const existing=new Set(records.map(observationKey));
+ let network=0,cells=0,nonBlank=0;
+ const maxRows=50000;
+ for(let i=1;i<matrix.length;i++){
+  const row=matrix[i];
+  if(!row.some(v=>String(v??'').trim()!==''))continue;
+  nonBlank++;
+  const line=i+1;
+  if(nonBlank>maxRows){errors.push('The worksheet exceeds the maximum of '+maxRows.toLocaleString()+' data rows. Split the workbook into smaller imports.');break;}
+  const rawLevel=String(get(row,'level')).trim().toLowerCase();
+  const level=rawLevel==='network'?'Network':rawLevel==='cell'?'Cell':null;
+  const cell=String(get(row,'cellid')).trim();
+  const kpi=String(get(row,'kpiname')).trim();
+  const category=String(get(row,'category')||'Other').trim()||'Other';
+  const unit=String(get(row,'unit')).trim();
+  const direction=normalizeDirection(get(row,'direction'));
+  const rawPre=get(row,'prevalue'),rawPost=get(row,'postvalue');
+  const pre=rawPre===''||rawPre===null?NaN:Number(rawPre);
+  const post=rawPost===''||rawPost===null?NaN:Number(rawPost);
+  const rawThreshold=get(row,'thresholdpct');
+  const threshold=rawThreshold===''||rawThreshold===null?null:Number(rawThreshold);
+  const role=normalizeRole(get(row,'trialrole'));
+  const rowErrors=[];
+  if(!level)rowErrors.push('Level must be Network or Cell');
+  if(!kpi)rowErrors.push('KPI_Name is required');
+  if(level==='Cell'&&!cell)rowErrors.push('Cell_ID is required for Cell records');
+  if(level==='Network'&&cell)rowErrors.push('Cell_ID must be blank for Network records');
+  if(!direction)rowErrors.push('Direction must be Higher or Lower');
+  if(!Number.isFinite(pre))rowErrors.push('Pre_Value must be a valid number');
+  if(!Number.isFinite(post))rowErrors.push('Post_Value must be a valid number');
+  if(rawThreshold!==''&&rawThreshold!==null&&(!Number.isFinite(threshold)||threshold<0||threshold>100))rowErrors.push('Threshold_Pct must be blank or between 0 and 100');
+  if(!role)rowErrors.push('Trial_Role must be Target, Guardrail or Monitor');
+  if(level&&kpi){
+   const key=observationKey({level,cell,kpi});
+   if(seen.has(key))rowErrors.push('Duplicate observation within this worksheet');
+   else if(existing.has(key))rowErrors.push('Observation already exists in the current trial data');
+   if(!rowErrors.length)seen.add(key);
+  }
+  if(rowErrors.length){if(errors.length<100)errors.push('Row '+line+': '+rowErrors.join('; '));continue;}
+  valid.push({id:Date.now()+Math.random()+i,level,cell:level==='Cell'?cell:'',category,kpi,unit,direction,pre,post,threshold,role});
+  if(level==='Network')network++;else cells++;
+ }
+ if(nonBlank===0)errors.push('No data rows were found below the header row.');
+ return {valid,errors,network,cells,total:nonBlank};
+}
+$('excelFile').addEventListener('change',async e=>{
+ const file=e.target.files[0];if(!file)return;
+ const show=(message,isError=false)=>{$('importMsg').textContent=message;$('importMsg').style.color=isError?'#b91c1c':'#166534';};
+ if(!window.XLSX){show('Excel library not loaded. Check your internet connection and reload the page.',true);e.target.value='';return;}
+ try{
+  const data=await file.arrayBuffer(),wb=XLSX.read(data,{type:'array',cellDates:false});
+  if(!wb.SheetNames.length)throw new Error('No worksheet found in the selected file.');
+  const result=validateKpiWorksheet(wb.Sheets[wb.SheetNames[0]]);
+  if(result.errors.length){
+   const detail=result.errors.slice(0,10).join(' | ');
+   const more=result.errors.length>10?' (showing first 10 issues)':'';
+   show('Import cancelled — no records were added. '+result.errors.length+' validation issue(s): '+detail+more,true);
+  }else{
+   records.push(...result.valid);
+   render();
+   show('Import successful: '+result.valid.length.toLocaleString()+' observations added ('+result.network.toLocaleString()+' Network, '+result.cells.toLocaleString()+' Cell). Existing records were preserved.');
+  }
+ }catch(err){
+  show('Could not read this file: '+(err?.message||'unknown error')+'. Please check the workbook and try again.',true);
+ }finally{e.target.value='';}
+});
 function csvEscape(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
 function downloadCSV(){let header=['Level','Cell_ID','Category','KPI_Name','Unit','Direction','Pre_Value','Post_Value','Change_Pct','Status'];let rows=records.map(r=>{let c=calc(r);return [r.level,r.cell,r.category,r.kpi,r.unit,r.direction,r.pre,r.post,c.change,c.status]});let csv=[header,...rows].map(row=>row.map(csvEscape).join(',')).join('\n');downloadBlob('\ufeff'+csv,'Feature_Trial_Results.csv','text/csv')}
 function reportHTML(){
