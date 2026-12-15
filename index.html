@@ -114,7 +114,7 @@ header h1{margin:9px 0 7px;font-size:clamp(24px,4vw,36px)}header p{margin:0;colo
   <div class="card">
    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">KPI observations</h2><button class="btn danger" onclick="clearAll()">Clear all observations</button></div>
    <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Level</th><th>Cell ID</th><th>Category</th><th>KPI</th><th>Unit</th><th>Direction</th><th>Role</th><th>Pre</th><th>Post</th><th>Change</th><th>Status</th><th></th></tr></thead><tbody id="dataRows"></tbody></table></div>
-   <p class="small" id="rowCount">0 observations</p>
+   <p class="small" id="rowCount">0 observations</p><div id="observationPager" class="actions" style="justify-content:space-between;align-items:center;margin-top:8px"></div>
   </div>
  </section>
 
@@ -139,7 +139,7 @@ header h1{margin:9px 0 7px;font-size:clamp(24px,4vw,36px)}header p{margin:0;colo
   </div>
   <div class="card"><h2>Network-level results</h2><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Category</th><th>Pre</th><th>Post</th><th>Change</th><th>Direction</th><th>Status</th></tr></thead><tbody id="networkRows"></tbody></table></div></div>
   <div class="card"><h2>Cell-level results</h2><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Cells</th><th>Mean pre</th><th>Mean post</th><th>Mean change</th><th>Direction</th><th>Status</th></tr></thead><tbody id="cellRows"></tbody></table></div></div>
-  <div class="card"><h2>Cell-level success analysis</h2><p class="small">Each cell is assessed individually against its own pre-trial value and applicable threshold. Rankings are performed separately within each KPI.</p><div class="kpis" style="margin:14px 0"><div class="metric"><div class="label">Cell KPI records</div><div class="value" id="cellRecordCount">0</div></div><div class="metric"><div class="label">Improved records</div><div class="value" id="cellImprovedCount">0</div></div><div class="metric"><div class="label">Deteriorated records</div><div class="value" id="cellDeclinedCount">0</div></div><div class="metric"><div class="label">Unchanged / baseline zero</div><div class="value" id="cellOtherCount">0</div></div></div><h3>KPI-wise cell distribution</h3><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Total cells</th><th>Improved</th><th>Deteriorated</th><th>Other</th><th>Improved share</th></tr></thead><tbody id="cellDistributionRows"></tbody></table></div><h3 style="margin-top:20px">Cell ranking within each KPI</h3><div class="field" style="max-width:340px;margin:10px 0"><label>Filter KPI</label><select id="cellRankFilter" onchange="renderCellRanking()"><option value="all">All KPIs</option></select></div><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Cell ID</th><th>Pre</th><th>Post</th><th>Change</th><th>Direction-adjusted change</th><th>Status</th></tr></thead><tbody id="cellRankingRows"></tbody></table></div></div>
+  <div class="card"><h2>Cell-level success analysis</h2><p class="small">Each cell is assessed individually against its own pre-trial value and applicable threshold. Rankings are performed separately within each KPI.</p><div class="kpis" style="margin:14px 0"><div class="metric"><div class="label">Cell KPI records</div><div class="value" id="cellRecordCount">0</div></div><div class="metric"><div class="label">Improved records</div><div class="value" id="cellImprovedCount">0</div></div><div class="metric"><div class="label">Deteriorated records</div><div class="value" id="cellDeclinedCount">0</div></div><div class="metric"><div class="label">Unchanged / baseline zero</div><div class="value" id="cellOtherCount">0</div></div></div><h3>KPI-wise cell distribution</h3><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Total cells</th><th>Improved</th><th>Deteriorated</th><th>Other</th><th>Improved share</th></tr></thead><tbody id="cellDistributionRows"></tbody></table></div><h3 style="margin-top:20px">Cell ranking within each KPI</h3><div class="field" style="max-width:340px;margin:10px 0"><label>Filter KPI</label><select id="cellRankFilter" onchange="renderCellRanking()"><option value="all">All KPIs</option></select></div><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Cell ID</th><th>Pre</th><th>Post</th><th>Change</th><th>Direction-adjusted change</th><th>Status</th></tr></thead><tbody id="cellRankingRows"></tbody></table></div><div id="cellRankingPager" class="actions" style="justify-content:space-between;align-items:center;margin-top:8px"></div></div>
   <div class="card"><h2>Trial assessment</h2><div id="assessment" class="notice">Add data to generate a trial assessment.</div></div>
   <div class="card"><h2>Trial acceptance decision</h2>
    <div id="acceptanceDecision" class="notice">Add KPI data and configure acceptance criteria to calculate a decision.</div>
@@ -161,6 +161,8 @@ header h1{margin:9px 0 7px;font-size:clamp(24px,4vw,36px)}header p{margin:0;colo
 </div>
 <script>
 let records=[], charts={}, dailyTrendChart=null;
+const TABLE_PAGE_SIZE=100;
+let observationPage=0,cellRankingPage=0,cellRankingCache=null;
 const sampleDailyTrends=[
  {day:'Day 1',period:'Pre-trial',throughput:44.8,rrc:98.12,drop:0.82},{day:'Day 2',period:'Pre-trial',throughput:45.3,rrc:98.08,drop:0.80},{day:'Day 3',period:'Pre-trial',throughput:44.5,rrc:98.15,drop:0.84},{day:'Day 4',period:'Pre-trial',throughput:45.1,rrc:98.10,drop:0.81},{day:'Day 5',period:'Pre-trial',throughput:45.6,rrc:98.18,drop:0.79},{day:'Day 6',period:'Pre-trial',throughput:44.9,rrc:98.11,drop:0.83},{day:'Day 7',period:'Pre-trial',throughput:45.2,rrc:98.14,drop:0.80},
  {day:'Day 8',period:'Post-trial',throughput:47.1,rrc:98.25,drop:0.76},{day:'Day 9',period:'Post-trial',throughput:48.4,rrc:98.32,drop:0.73},{day:'Day 10',period:'Post-trial',throughput:49.2,rrc:98.40,drop:0.70},{day:'Day 11',period:'Post-trial',throughput:50.1,rrc:98.48,drop:0.68},{day:'Day 12',period:'Post-trial',throughput:50.8,rrc:98.55,drop:0.66},{day:'Day 13',period:'Post-trial',throughput:51.4,rrc:98.61,drop:0.64},{day:'Day 14',period:'Post-trial',throughput:52.0,rrc:98.68,drop:0.62}
@@ -177,9 +179,21 @@ function applyKpiPreset(){let name=val('kpiLibrary');if(!name||!KPI_PRESETS[name
 function addObservation(){let level=val('level'),cell=val('cell').trim(),kpi=val('kpi').trim(),pre=Number(val('pre')),post=Number(val('post'));if(!kpi||val('pre')===''||val('post')===''||!Number.isFinite(pre)||!Number.isFinite(post)){alert('Enter a KPI name and valid pre/post values.');return}if(level==='Cell'&&!cell){alert('Enter a Cell ID for Cell Level observations.');return}
 records.push({id:Date.now()+Math.random(),level,cell,category:val('category'),kpi,unit:val('unit'),direction:val('direction'),pre,post,threshold:val('rowThreshold')===''?null:Number(val('rowThreshold')),role:val('trialRole')||'Monitor'});render();clearEntry();}
 function clearEntry(){['cell','kpi','unit','pre','post','rowThreshold'].forEach(x=>$(x).value='')}
-function removeRecord(id){records=records.filter(r=>r.id!==id);render()}
-function clearAll(){if(confirm('Remove all KPI observations?')){records=[];render()}}
-function renderRows(){ $('dataRows').innerHTML=records.map(r=>{let c=calc(r);return `<tr><td>${r.level}</td><td>${esc(r.cell||'—')}</td><td>${esc(r.category)}</td><td>${esc(r.kpi)}</td><td>${esc(r.unit)}</td><td>${r.direction}</td><td>${esc(r.role||'Monitor')}</td><td>${fmt(r.pre)}</td><td>${fmt(r.post)}</td><td>${fmt(c.change)}%</td><td>${statusPill(c.status)}</td><td><button class="btn danger" style="padding:6px 9px" onclick="removeRecord(${r.id})">×</button></td></tr>`}).join('');$('rowCount').textContent=`${records.length} observations`;}
+function removeRecord(id){records=records.filter(r=>r.id!==id);cellRankingCache=null;render()}
+function clearAll(){if(confirm('Remove all KPI observations?')){records=[];observationPage=0;cellRankingCache=null;render()}}
+function renderRows(){
+ const total=records.length,pages=Math.max(1,Math.ceil(total/TABLE_PAGE_SIZE));
+ observationPage=Math.min(observationPage,pages-1);
+ const start=observationPage*TABLE_PAGE_SIZE,visible=records.slice(start,start+TABLE_PAGE_SIZE);
+ $('dataRows').innerHTML=visible.map(r=>{let c=calc(r);return `<tr><td>${r.level}</td><td>${esc(r.cell||'—')}</td><td>${esc(r.category)}</td><td>${esc(r.kpi)}</td><td>${esc(r.unit)}</td><td>${r.direction}</td><td>${esc(r.role||'Monitor')}</td><td>${fmt(r.pre)}</td><td>${fmt(r.post)}</td><td>${fmt(c.change)}%</td><td>${statusPill(c.status)}</td><td><button class="btn danger" style="padding:6px 9px" onclick="removeRecord(${r.id})">×</button></td></tr>`}).join('');
+ $('rowCount').textContent=`${total.toLocaleString()} observations · showing ${total?start+1:0}–${Math.min(start+TABLE_PAGE_SIZE,total)}`;
+ renderPager('observationPager',observationPage,pages,'changeObservationPage');
+}
+function renderPager(id,page,pages,handler){
+ const el=$(id);if(!el)return;
+ el.innerHTML=`<span class="small">Page ${page+1} of ${pages}</span><div class="actions"><button class="btn secondary" ${page===0?'disabled':''} onclick="${handler}(-1)">Previous</button><button class="btn secondary" ${page>=pages-1?'disabled':''} onclick="${handler}(1)">Next</button></div>`;
+}
+function changeObservationPage(delta){observationPage=Math.max(0,Math.min(Math.ceil(records.length/TABLE_PAGE_SIZE)-1,observationPage+delta));renderRows();}
 function aggregateCell(){let groups={};records.filter(r=>r.level==='Cell').forEach(r=>{let key=r.kpi+'|'+r.direction+'|'+r.unit;groups[key]??={kpi:r.kpi,direction:r.direction,unit:r.unit,category:r.category,pre:[],post:[],cells:new Set(),thresholds:[]};groups[key].pre.push(r.pre);groups[key].post.push(r.post);groups[key].cells.add(r.cell);if(r.threshold!==null)groups[key].thresholds.push(r.threshold)});return Object.values(groups).map(g=>{let pre=g.pre.reduce((a,b)=>a+b,0)/g.pre.length,post=g.post.reduce((a,b)=>a+b,0)/g.post.length;let threshold=g.thresholds.length?g.thresholds.reduce((a,b)=>a+b,0)/g.thresholds.length:Number(val('threshold'))||0;let c=calc({pre,post,direction:g.direction,threshold});return {...g,pre,post,cells:g.cells.size,change:c.change,status:c.status}})}
 function aggregateNetwork(){return records.filter(r=>r.level==='Network').map(r=>({...r,...calc(r)}))}
 function renderTable(target,arr,cell=false){$(target).innerHTML=arr.map(r=>cell?`<tr><td>${esc(r.kpi)}</td><td>${r.cells}</td><td>${fmt(r.pre)} ${esc(r.unit)}</td><td>${fmt(r.post)} ${esc(r.unit)}</td><td>${fmt(r.change)}%</td><td>${r.direction}</td><td>${statusPill(r.status)}</td></tr>`:`<tr><td>${esc(r.kpi)}</td><td>${esc(r.category)}</td><td>${fmt(r.pre)} ${esc(r.unit)}</td><td>${fmt(r.post)} ${esc(r.unit)}</td><td>${fmt(r.change)}%</td><td>${r.direction}</td><td>${statusPill(r.status)}</td></tr>`).join('')||'<tr><td colspan="7">No records available.</td></tr>'}
@@ -213,8 +227,29 @@ function makeChart(id,labels,pre,post){
  });
 }
 function cellRecordsWithCalc(){return records.filter(r=>r.level==='Cell').map(r=>({...r,...calc(r)}));}
-function renderCellRanking(){let filter=$('cellRankFilter')?.value||'all';let rows=cellRecordsWithCalc().filter(r=>filter==='all'||r.kpi===filter);rows.sort((a,b)=>a.kpi!==b.kpi?a.kpi.localeCompare(b.kpi):(b.directional??-Infinity)-(a.directional??-Infinity));$('cellRankingRows').innerHTML=rows.map(r=>`<tr><td>${esc(r.kpi)}</td><td>${esc(r.cell)}</td><td>${fmt(r.pre)} ${esc(r.unit)}</td><td>${fmt(r.post)} ${esc(r.unit)}</td><td>${fmt(r.change)}%</td><td>${fmt(r.directional)}%</td><td>${statusPill(r.status)}</td></tr>`).join('')||'<tr><td colspan="7">No cell-level records available.</td></tr>';}
-function renderCellSuccess(){let rows=cellRecordsWithCalc(),improved=rows.filter(r=>r.status==='Improved').length,declined=rows.filter(r=>r.status==='Deteriorated').length,other=rows.length-improved-declined;$('cellRecordCount').textContent=rows.length;$('cellImprovedCount').textContent=improved;$('cellDeclinedCount').textContent=declined;$('cellOtherCount').textContent=other;let groups={};rows.forEach(r=>{let k=r.kpi+'|'+r.direction+'|'+r.unit;groups[k]??={kpi:r.kpi,total:0,improved:0,declined:0,other:0};let g=groups[k];g.total++;if(r.status==='Improved')g.improved++;else if(r.status==='Deteriorated')g.declined++;else g.other++;});let list=Object.values(groups);$('cellDistributionRows').innerHTML=list.map(g=>`<tr><td>${esc(g.kpi)}</td><td>${g.total}</td><td>${g.improved}</td><td>${g.declined}</td><td>${g.other}</td><td>${(g.improved/g.total*100).toFixed(1)}%</td></tr>`).join('')||'<tr><td colspan="6">No cell-level records available.</td></tr>';let filter=$('cellRankFilter'),current=filter.value,names=[...new Set(rows.map(r=>r.kpi))].sort();filter.innerHTML='<option value="all">All KPIs</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');if(names.includes(current))filter.value=current;renderCellRanking();}
+function renderCellRanking(){
+ let filter=$('cellRankFilter')?.value||'all';
+ if(!cellRankingCache||cellRankingCache.filter!==filter){
+  let rows=cellRecordsWithCalc().filter(r=>filter==='all'||r.kpi===filter);
+  rows.sort((a,b)=>a.kpi!==b.kpi?a.kpi.localeCompare(b.kpi):(b.directional??-Infinity)-(a.directional??-Infinity));
+  cellRankingCache={filter,rows};
+  cellRankingPage=0;
+ }
+ const rows=cellRankingCache.rows,total=rows.length,pages=Math.max(1,Math.ceil(total/TABLE_PAGE_SIZE));
+ cellRankingPage=Math.min(cellRankingPage,pages-1);
+ const start=cellRankingPage*TABLE_PAGE_SIZE;
+ $('cellRankingRows').innerHTML=rows.slice(start,start+TABLE_PAGE_SIZE).map(r=>`<tr><td>${esc(r.kpi)}</td><td>${esc(r.cell)}</td><td>${fmt(r.pre)} ${esc(r.unit)}</td><td>${fmt(r.post)} ${esc(r.unit)}</td><td>${fmt(r.change)}%</td><td>${fmt(r.directional)}%</td><td>${statusPill(r.status)}</td></tr>`).join('')||'<tr><td colspan="7">No cell-level records available.</td></tr>';
+ $('cellRankingPager')&&renderPager('cellRankingPager',cellRankingPage,pages,'changeCellRankingPage');
+}
+function changeCellRankingPage(delta){cellRankingPage=Math.max(0,Math.min(Math.ceil((cellRankingCache?.rows.length||0)/TABLE_PAGE_SIZE)-1,cellRankingPage+delta));renderCellRankingPageOnly();}
+function renderCellRankingPageOnly(){
+ const rows=cellRankingCache?.rows||[],total=rows.length,pages=Math.max(1,Math.ceil(total/TABLE_PAGE_SIZE));
+ cellRankingPage=Math.min(cellRankingPage,pages-1);
+ const start=cellRankingPage*TABLE_PAGE_SIZE;
+ $('cellRankingRows').innerHTML=rows.slice(start,start+TABLE_PAGE_SIZE).map(r=>`<tr><td>${esc(r.kpi)}</td><td>${esc(r.cell)}</td><td>${fmt(r.pre)} ${esc(r.unit)}</td><td>${fmt(r.post)} ${esc(r.unit)}</td><td>${fmt(r.change)}%</td><td>${fmt(r.directional)}%</td><td>${statusPill(r.status)}</td></tr>`).join('')||'<tr><td colspan="7">No cell-level records available.</td></tr>';
+ renderPager('cellRankingPager',cellRankingPage,pages,'changeCellRankingPage');
+}
+function renderCellSuccess(){cellRankingCache=null;let rows=cellRecordsWithCalc(),improved=rows.filter(r=>r.status==='Improved').length,declined=rows.filter(r=>r.status==='Deteriorated').length,other=rows.length-improved-declined;$('cellRecordCount').textContent=rows.length;$('cellImprovedCount').textContent=improved;$('cellDeclinedCount').textContent=declined;$('cellOtherCount').textContent=other;let groups={};rows.forEach(r=>{let k=r.kpi+'|'+r.direction+'|'+r.unit;groups[k]??={kpi:r.kpi,total:0,improved:0,declined:0,other:0};let g=groups[k];g.total++;if(r.status==='Improved')g.improved++;else if(r.status==='Deteriorated')g.declined++;else g.other++;});let list=Object.values(groups);$('cellDistributionRows').innerHTML=list.map(g=>`<tr><td>${esc(g.kpi)}</td><td>${g.total}</td><td>${g.improved}</td><td>${g.declined}</td><td>${g.other}</td><td>${(g.improved/g.total*100).toFixed(1)}%</td></tr>`).join('')||'<tr><td colspan="6">No cell-level records available.</td></tr>';let filter=$('cellRankFilter'),current=filter.value,names=[...new Set(rows.map(r=>r.kpi))].sort();filter.innerHTML='<option value="all">All KPIs</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');if(names.includes(current))filter.value=current;renderCellRanking();}
 
 function acceptanceEvaluation(){
  const targets=records.filter(r=>(r.role||'Monitor')==='Target');
