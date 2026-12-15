@@ -183,7 +183,35 @@ function renderRows(){ $('dataRows').innerHTML=records.map(r=>{let c=calc(r);ret
 function aggregateCell(){let groups={};records.filter(r=>r.level==='Cell').forEach(r=>{let key=r.kpi+'|'+r.direction+'|'+r.unit;groups[key]??={kpi:r.kpi,direction:r.direction,unit:r.unit,category:r.category,pre:[],post:[],cells:new Set(),thresholds:[]};groups[key].pre.push(r.pre);groups[key].post.push(r.post);groups[key].cells.add(r.cell);if(r.threshold!==null)groups[key].thresholds.push(r.threshold)});return Object.values(groups).map(g=>{let pre=g.pre.reduce((a,b)=>a+b,0)/g.pre.length,post=g.post.reduce((a,b)=>a+b,0)/g.post.length;let threshold=g.thresholds.length?g.thresholds.reduce((a,b)=>a+b,0)/g.thresholds.length:Number(val('threshold'))||0;let c=calc({pre,post,direction:g.direction,threshold});return {...g,pre,post,cells:g.cells.size,change:c.change,status:c.status}})}
 function aggregateNetwork(){return records.filter(r=>r.level==='Network').map(r=>({...r,...calc(r)}))}
 function renderTable(target,arr,cell=false){$(target).innerHTML=arr.map(r=>cell?`<tr><td>${esc(r.kpi)}</td><td>${r.cells}</td><td>${fmt(r.pre)} ${esc(r.unit)}</td><td>${fmt(r.post)} ${esc(r.unit)}</td><td>${fmt(r.change)}%</td><td>${r.direction}</td><td>${statusPill(r.status)}</td></tr>`:`<tr><td>${esc(r.kpi)}</td><td>${esc(r.category)}</td><td>${fmt(r.pre)} ${esc(r.unit)}</td><td>${fmt(r.post)} ${esc(r.unit)}</td><td>${fmt(r.change)}%</td><td>${r.direction}</td><td>${statusPill(r.status)}</td></tr>`).join('')||'<tr><td colspan="7">No records available.</td></tr>'}
-function makeChart(id,labels,pre,post){if(charts[id])charts[id].destroy();charts[id]=new Chart($(id),{type:'bar',data:{labels,datasets:[{label:'Pre-trial',data:pre,backgroundColor:'#94a3b8'},{label:'Post-trial',data:post,backgroundColor:'#2563eb'}]},options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:false}},plugins:{legend:{position:'bottom'}}}})}
+function makeChart(id,labels,pre,post){
+ if(charts[id])charts[id].destroy();
+ // Use one shared, padded Y-axis calculation for both network- and cell-level charts.
+ // A small margin below the smallest value keeps the pre-trial bar visible when
+ // it is the lowest value, without forcing every KPI chart to start at zero.
+ const values=[...pre,...post].filter(v=>Number.isFinite(Number(v))).map(Number);
+ let yMin=0,yMax=1;
+ if(values.length){
+  const dataMin=Math.min(...values),dataMax=Math.max(...values);
+  const span=dataMax-dataMin;
+  const padding=span>0?span*0.12:Math.max(Math.abs(dataMin)*0.05,1);
+  yMin=dataMin-padding;
+  yMax=dataMax+padding;
+  if(dataMin>=0)yMin=Math.max(0,yMin);
+ }
+ charts[id]=new Chart($(id),{
+  type:'bar',
+  data:{labels,datasets:[
+   {label:'Pre-trial',data:pre,backgroundColor:'#94a3b8'},
+   {label:'Post-trial',data:post,backgroundColor:'#2563eb'}
+  ]},
+  options:{
+   responsive:true,
+   maintainAspectRatio:false,
+   scales:{y:{min:yMin,max:yMax}},
+   plugins:{legend:{position:'bottom'}}
+  }
+ });
+}
 function cellRecordsWithCalc(){return records.filter(r=>r.level==='Cell').map(r=>({...r,...calc(r)}));}
 function renderCellRanking(){let filter=$('cellRankFilter')?.value||'all';let rows=cellRecordsWithCalc().filter(r=>filter==='all'||r.kpi===filter);rows.sort((a,b)=>a.kpi!==b.kpi?a.kpi.localeCompare(b.kpi):(b.directional??-Infinity)-(a.directional??-Infinity));$('cellRankingRows').innerHTML=rows.map(r=>`<tr><td>${esc(r.kpi)}</td><td>${esc(r.cell)}</td><td>${fmt(r.pre)} ${esc(r.unit)}</td><td>${fmt(r.post)} ${esc(r.unit)}</td><td>${fmt(r.change)}%</td><td>${fmt(r.directional)}%</td><td>${statusPill(r.status)}</td></tr>`).join('')||'<tr><td colspan="7">No cell-level records available.</td></tr>';}
 function renderCellSuccess(){let rows=cellRecordsWithCalc(),improved=rows.filter(r=>r.status==='Improved').length,declined=rows.filter(r=>r.status==='Deteriorated').length,other=rows.length-improved-declined;$('cellRecordCount').textContent=rows.length;$('cellImprovedCount').textContent=improved;$('cellDeclinedCount').textContent=declined;$('cellOtherCount').textContent=other;let groups={};rows.forEach(r=>{let k=r.kpi+'|'+r.direction+'|'+r.unit;groups[k]??={kpi:r.kpi,total:0,improved:0,declined:0,other:0};let g=groups[k];g.total++;if(r.status==='Improved')g.improved++;else if(r.status==='Deteriorated')g.declined++;else g.other++;});let list=Object.values(groups);$('cellDistributionRows').innerHTML=list.map(g=>`<tr><td>${esc(g.kpi)}</td><td>${g.total}</td><td>${g.improved}</td><td>${g.declined}</td><td>${g.other}</td><td>${(g.improved/g.total*100).toFixed(1)}%</td></tr>`).join('')||'<tr><td colspan="6">No cell-level records available.</td></tr>';let filter=$('cellRankFilter'),current=filter.value,names=[...new Set(rows.map(r=>r.kpi))].sort();filter.innerHTML='<option value="all">All KPIs</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');if(names.includes(current))filter.value=current;renderCellRanking();}
