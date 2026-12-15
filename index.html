@@ -287,9 +287,9 @@ function loadSample(){records=[
 function templateRows(){return [['Level','Cell_ID','Category','KPI_Name','Unit','Direction','Pre_Value','Post_Value','Threshold_Pct','Trial_Role'],['Network','','Throughput','DL User Throughput','Mbps','Higher',45,52,''],['Cell','CELL_001','Throughput','DL User Throughput','Mbps','Higher',40,47,''],['Cell','CELL_002','Throughput','DL User Throughput','Mbps','Higher',50,56,'']]}
 function downloadTemplate(){if(!window.XLSX){alert('Excel library is not available. Check your internet connection.');return}let ws=XLSX.utils.aoa_to_sheet(templateRows());let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'KPI_Data');XLSX.writeFile(wb,'Feature_Trial_KPI_Template.xlsx')}
 function exportExcel(){if(!window.XLSX){alert('Excel library is not available.');return}let rows=records.map(r=>({Level:r.level,Cell_ID:r.cell,Category:r.category,KPI_Name:r.kpi,Unit:r.unit,Direction:r.direction==='higher'?'Higher':'Lower',Pre_Value:r.pre,Post_Value:r.post,Threshold_Pct:r.threshold??'',Trial_Role:r.role||'Monitor'}));let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'KPI_Data');XLSX.writeFile(wb,'Feature_Trial_Results.xlsx')}
-function normalizeHeader(value){return String(value??'').trim().toLowerCase().replace(/[\\s_-]+/g,'');}
+function normalizeHeader(value){return String(value??'').trim().toLowerCase().replace(/[\s_-]+/g,'');}
 function normalizeDirection(value){
- const v=String(value??'').trim().toLowerCase().replace(/\\s+/g,' ');
+ const v=String(value??'').trim().toLowerCase().replace(/\s+/g,' ');
  if(['higher','higher is better','high','up'].includes(v))return 'higher';
  if(['lower','lower is better','low','down'].includes(v))return 'lower';
  return null;
@@ -335,11 +335,11 @@ function validateKpiWorksheet(ws){
   const category=String(get(row,'category')||'Other').trim()||'Other';
   const unit=String(get(row,'unit')).trim();
   const direction=normalizeDirection(get(row,'direction'));
+  const parseNumeric=value=>value===null||value===undefined||String(value).trim()===''?NaN:Number(value);
   const rawPre=get(row,'prevalue'),rawPost=get(row,'postvalue');
-  const pre=rawPre===''||rawPre===null?NaN:Number(rawPre);
-  const post=rawPost===''||rawPost===null?NaN:Number(rawPost);
+  const pre=parseNumeric(rawPre),post=parseNumeric(rawPost);
   const rawThreshold=get(row,'thresholdpct');
-  const threshold=rawThreshold===''||rawThreshold===null?null:Number(rawThreshold);
+  const threshold=rawThreshold===''||rawThreshold===null||String(rawThreshold).trim()===''?null:parseNumeric(rawThreshold);
   const role=normalizeRole(get(row,'trialrole'));
   const rowErrors=[];
   if(!level)rowErrors.push('Level must be Network or Cell');
