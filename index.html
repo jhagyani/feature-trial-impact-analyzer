@@ -64,6 +64,9 @@ th{background:#edf4fc;color:#38516f}
 .table-wrap{overflow-x:auto;overflow-y:visible;max-height:none}
 .table-wrap.sticky-table{max-height:68vh;overflow:auto;overscroll-behavior:contain;position:relative}
 .table-wrap.sticky-table thead th{position:sticky;top:0;z-index:5;background:#f1f6fc;box-shadow:0 1px 0 #d8e2ee}
+
+@media print{body>*{visibility:hidden!important}#executive,#executive *{visibility:visible!important}#executive{display:block!important;position:absolute;left:0;top:0;width:100%;padding:0;margin:0}.tabs,header,.footer{display:none!important}#executive .actions{display:none!important}.card{break-inside:avoid;box-shadow:none!important}}
+.executive-hero{border-top:4px solid #0f83b8}
 </style>
 </head>
 <body>
@@ -77,7 +80,8 @@ th{background:#edf4fc;color:#38516f}
   <button class="tab active" data-tab="setup">01 · Trial Setup</button>
   <button class="tab" data-tab="data">02 · KPI Data</button>
   <button class="tab" data-tab="dashboard">03 · Analysis</button>
-  <button class="tab" data-tab="report">04 · AI & Reports</button>
+  <button class="tab" data-tab="executive">04 · Executive Summary</button>
+  <button class="tab" data-tab="report">05 · AI & Reports</button>
  </div>
  <div id="storageStatus" class="small" role="status" aria-live="polite" style="margin:-7px 0 14px">Your trial workspace is stored in this browser after changes are saved.</div>
 
@@ -226,6 +230,29 @@ th{background:#edf4fc;color:#38516f}
   </div>
  </section>
 
+ <section id="executive" class="panel">
+  <div class="card executive-hero">
+   <div style="display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap">
+    <div><div class="brand">TRIAL PERFORMANCE REVIEW</div><h2 id="execTrialTitle" style="font-size:25px;margin:6px 0">Executive Trial Summary</h2><p class="small" id="execMeta">Configure trial details and import KPI observations to generate this summary.</p></div>
+    <div class="actions"><button class="btn secondary" onclick="printExecutiveSummary()">Print / Save as PDF</button><button class="btn" onclick="downloadExecutiveSummary()">Download HTML Summary</button></div>
+   </div>
+   <div id="execDecision" class="notice" style="margin-top:16px">Awaiting trial data.</div>
+   <div class="kpis" style="margin-top:14px">
+    <div class="metric"><div class="label">Cells represented</div><div class="value" id="execCells">0</div><div class="sub" id="execCoverage">Declared scope coverage</div></div>
+    <div class="metric"><div class="label">KPI records analysed</div><div class="value" id="execRecords">0</div><div class="sub">Network and cell observations</div></div>
+    <div class="metric"><div class="label">Improved results</div><div class="value" id="execImproved">0</div><div class="sub" id="execImprovedShare">Of analysed results</div></div>
+    <div class="metric"><div class="label">Guardrail failures</div><div class="value" id="execGuardrails">0</div><div class="sub">Records requiring review</div></div>
+   </div>
+  </div>
+  <div class="two">
+   <div class="card"><h2>Management view · KPI outcome</h2><p class="small">High-level view of network and cell-level KPI results using the configured improvement threshold.</p><div class="chartbox"><canvas id="execOutcomeChart"></canvas></div><div id="execManagementNarrative" class="notice">Import data to generate the management summary.</div></div>
+   <div class="card"><h2>Engineering view · trial risk</h2><p class="small">Guardrail findings and cell-level distribution to guide engineering review. These are screening indicators, not causal conclusions.</p><div class="chartbox"><canvas id="execRiskChart"></canvas></div><div id="execEngineeringNarrative" class="notice">Import data to generate engineering priorities.</div></div>
+  </div>
+  <div class="card"><h2>Top KPI improvements</h2><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Level</th><th>Pre</th><th>Post</th><th>Change</th><th>Direction</th><th>Result</th></tr></thead><tbody id="execPositiveRows"></tbody></table></div></div>
+  <div class="card"><h2>KPIs requiring attention</h2><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Level</th><th>Pre</th><th>Post</th><th>Change</th><th>Direction</th><th>Result</th></tr></thead><tbody id="execNegativeRows"></tbody></table></div></div>
+  <div class="card"><h2>Priority engineering review</h2><p class="small">Top affected cells and guardrail observations, ranked by adverse movement. Review with traffic, configuration, RF conditions and measurement quality before assigning root cause.</p><div class="table-wrap"><table><thead><tr><th>Rank</th><th>Cell ID</th><th>KPI</th><th>Adverse movement</th><th>Severity</th></tr></thead><tbody id="execPriorityRows"></tbody></table></div></div>
+  <div class="card"><h2>Methodology and interpretation notes</h2><ul><li>Improvement/deterioration classifications follow each KPI's configured direction and threshold.</li><li>Cell-level KPI means are unweighted arithmetic means of the entered cell observations.</li><li>Guardrail failures identify adverse movement beyond the configured tolerance; severity is an investigation aid.</li><li>Results are descriptive pre/post comparisons. They do not establish causality or statistical significance.</li><li>Validate traffic mix, sample coverage, configuration changes, site conditions and counter quality before final trial acceptance.</li></ul></div>
+ </section>
  <section id="report" class="panel">
   <div class="card">
    <h2>AI-assisted technical interpretation</h2>
@@ -592,7 +619,55 @@ function renderTrendChart(){
  dailyTrendChart=new Chart($('dailyTrendChart'),{type:'line',data:{labels:sampleDailyTrends.map(x=>x.day),datasets:[{label:`${val('trendKpi')} (${unit})`,data:sampleDailyTrends.map(x=>x[key]),borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.12)',fill:true,tension:.28,pointRadius:4,pointBackgroundColor:sampleDailyTrends.map(x=>x.period==='Pre-trial'?'#2563eb':'#ea580c'),pointBorderColor:sampleDailyTrends.map(x=>x.period==='Pre-trial'?'#1d4ed8':'#c2410c'),pointBorderWidth:2,segment:{borderColor:ctx=>ctx.p0DataIndex<6?'#2563eb':'#ea580c'}}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>`${c.parsed.y.toFixed(key==='rrc'||key==='drop'?2:1)} ${unit}`}}},scales:{y:{title:{display:true,text:unit},beginAtZero:false},x:{grid:{display:false}}}},plugins:[markerPlugin]});
  $('dailyTrendRows').innerHTML=sampleDailyTrends.map(x=>`<tr><td>${x.day}</td><td>${x.period}</td><td>${x.throughput.toFixed(1)}</td><td>${x.rrc.toFixed(2)}</td><td>${x.drop.toFixed(2)}</td></tr>`).join('');
 }
-function renderDashboard(){let net=aggregateNetwork(),cell=aggregateCell(),all=[...net,...cell.map(x=>({status:x.status}))];$('mTotal').textContent=records.length;$('mImproved').textContent=all.filter(x=>x.status==='Improved').length;$('mDeclined').textContent=all.filter(x=>x.status==='Deteriorated').length;$('mOther').textContent=all.filter(x=>!['Improved','Deteriorated'].includes(x.status)).length;renderTable('networkRows',net);renderTable('cellRows',cell,true);makeChart('networkChart',net.map(x=>x.kpi),net.map(x=>x.pre),net.map(x=>x.post));makeChart('cellChart',cell.map(x=>x.kpi),cell.map(x=>x.pre),cell.map(x=>x.post));renderCellSuccess();renderTrendChart();renderGuardrailInvestigation();renderTrialImpactInsights();
+function executiveSummaryData(){
+ const net=aggregateNetwork().map(r=>({...r,level:'Network'}));
+ const cell=aggregateCell().map(r=>({...r,level:'Cell'}));
+ const results=[...net,...cell];
+ const improved=results.filter(r=>r.status==='Improved'),declined=results.filter(r=>r.status==='Deteriorated'),other=results.length-improved.length-declined.length;
+ const uniqueCells=new Set(records.filter(r=>r.level==='Cell'&&r.cell).map(r=>r.cell));
+ const declared=Math.max(0,Number(val('cellCount'))||0);
+ const coverage=declared?uniqueCells.size/declared*100:null;
+ const guards=guardrailInvestigationRows();
+ const priority=guards.filter(r=>r.level==='Cell'&&r.cell).slice(0,10);
+ const positive=[...results].filter(r=>r.status==='Improved').sort((a,b)=>(b.directional??-Infinity)-(a.directional??-Infinity)).slice(0,10);
+ const negative=[...results].filter(r=>r.status==='Deteriorated').sort((a,b)=>(a.directional??Infinity)-(b.directional??Infinity)).slice(0,10);
+ return {net,cell,results,improved,declined,other,uniqueCells,declared,coverage,guards,priority,positive,negative};
+}
+function renderExecutiveSummary(){
+ const d=executiveSummaryData(),decision=acceptanceDecisionData();
+ $('execTrialTitle').textContent=val('trialName')||'Executive Trial Summary';
+ $('execMeta').textContent=[val('trialId')?'Trial ID: '+val('trialId'):null,val('featureName')?'Feature: '+val('featureName'):null,val('technology')?'Technology: '+val('technology'):null,'Pre/Post: '+(Number(val('preDays'))||0)+' / '+(Number(val('postDays'))||0)+' days'].filter(Boolean).join(' · ');
+ $('execCells').textContent=d.uniqueCells.size.toLocaleString();
+ $('execCoverage').textContent=(d.coverage===null?'Coverage not configured':d.coverage.toFixed(1)+'% of '+d.declared.toLocaleString()+' declared cells');
+ $('execRecords').textContent=d.results.length.toLocaleString();
+ $('execImproved').textContent=d.improved.length.toLocaleString();
+ $('execImprovedShare').textContent=(d.results.length?(d.improved.length/d.results.length*100).toFixed(1):'0.0')+'% of results';
+ $('execGuardrails').textContent=d.guards.length.toLocaleString();
+ const outcome=decision?.outcome||'Insufficient data';
+ $('execDecision').className='notice '+(outcome==='PASS'?'success':outcome==='FAIL'?'warn':'');
+ $('execDecision').textContent='Trial acceptance screening: '+outcome+'. '+(decision?.reasons?.join(' ')||'Add KPI observations and configure acceptance criteria to calculate a screening result.');
+ $('execManagementNarrative').textContent=d.results.length?d.improved.length+' of '+d.results.length+' aggregated KPI results are classified Improved ('+(d.improved.length/d.results.length*100).toFixed(1)+'%). '+d.declined.length+' are Deteriorated and '+d.other+' are unchanged, below threshold or baseline-zero.': 'No KPI results are available yet.';
+ $('execEngineeringNarrative').textContent=d.guards.length?d.guards.length+' guardrail records exceed the configured tolerance across '+new Set(d.guards.filter(r=>r.cell).map(r=>r.cell)).size+' unique cells. Review the priority list and validate field context before assigning causes.':'No guardrail records currently exceed the configured tolerance. Continue reviewing KPI consistency and coverage.';
+ $('execPositiveRows').innerHTML=d.positive.map(r=>'<tr><td>'+esc(r.kpi)+'</td><td>'+r.level+'</td><td>'+fmt(r.pre)+' '+esc(r.unit)+'</td><td>'+fmt(r.post)+' '+esc(r.unit)+'</td><td>'+fmt(r.change)+'%</td><td>'+r.direction+'</td><td>'+statusPill(r.status)+'</td></tr>').join('')||'<tr><td colspan="7">No improved KPI results.</td></tr>';
+ $('execNegativeRows').innerHTML=d.negative.map(r=>'<tr><td>'+esc(r.kpi)+'</td><td>'+r.level+'</td><td>'+fmt(r.pre)+' '+esc(r.unit)+'</td><td>'+fmt(r.post)+' '+esc(r.unit)+'</td><td>'+fmt(r.change)+'%</td><td>'+r.direction+'</td><td>'+statusPill(r.status)+'</td></tr>').join('')||'<tr><td colspan="7">No deteriorated KPI results.</td></tr>';
+ $('execPriorityRows').innerHTML=d.priority.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.cell)+'</td><td>'+esc(r.kpi)+'</td><td>'+fmt(r.adverse)+'%</td><td>'+severityPill(r.severity)+'</td></tr>').join('')||'<tr><td colspan="5">No guardrail cell records to prioritise.</td></tr>';
+ makeChart('execOutcomeChart',['Improved','Deteriorated','Other'],[d.improved.length,d.declined.length,d.other],[0,0,0]);
+ makeChart('execRiskChart',['Critical','High','Moderate','Minor'],['Critical','High','Moderate','Minor'].map(x=>d.guards.filter(r=>r.severity===x).length),[0,0,0,0]);
+}
+function printExecutiveSummary(){
+ document.querySelectorAll('.panel').forEach(p=>p.classList.remove('print-target'));
+ $('executive').classList.add('print-target');
+ document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='executive'));
+ document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab==='executive'));
+ renderExecutiveSummary();window.print();
+}
+function downloadExecutiveSummary(){
+ const d=executiveSummaryData(),title=esc(val('trialName')||'Executive Trial Summary');
+ const body=$('executive').innerHTML;
+ const html='<!doctype html><html><head><meta charset="utf-8"><title>'+title+'</title><style>body{font:14px Arial;color:#172b45;margin:28px}h2{color:#174477} .card{border:1px solid #d8e3f1;border-radius:10px;padding:16px;margin:14px 0}.metric{display:inline-block;vertical-align:top;min-width:130px;background:#f1f6fc;padding:12px;margin:5px}.small{color:#64748b}table{border-collapse:collapse;width:100%;margin:8px 0 18px}th,td{padding:8px;border-bottom:1px solid #dce5ef;text-align:left}th{background:#edf4fc;font-size:11px}button,canvas{display:none!important}.notice{padding:10px;background:#f1f6fc;margin:10px 0}</style></head><body><h1>'+title+'</h1>'+body+'</body></html>';
+ const blob=new Blob([html],{type:'text/html'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Trial_Executive_Summary.html';a.click();URL.revokeObjectURL(url);
+}
+function renderDashboard(){let net=aggregateNetwork(),cell=aggregateCell(),all=[...net,...cell.map(x=>({status:x.status}))];$('mTotal').textContent=records.length;$('mImproved').textContent=all.filter(x=>x.status==='Improved').length;$('mDeclined').textContent=all.filter(x=>x.status==='Deteriorated').length;$('mOther').textContent=all.filter(x=>!['Improved','Deteriorated'].includes(x.status)).length;renderTable('networkRows',net);renderTable('cellRows',cell,true);makeChart('networkChart',net.map(x=>x.kpi),net.map(x=>x.pre),net.map(x=>x.post));makeChart('cellChart',cell.map(x=>x.kpi),cell.map(x=>x.pre),cell.map(x=>x.post));renderCellSuccess();renderTrendChart();renderGuardrailInvestigation();renderTrialImpactInsights();renderExecutiveSummary();
 let improved=all.filter(x=>x.status==='Improved').length,declined=all.filter(x=>x.status==='Deteriorated').length,other=all.length-improved-declined;let msg=all.length?`Assessment based on ${all.length} KPI-level results: ${improved} improved, ${declined} deteriorated and ${other} unchanged/below threshold. This is a descriptive summary, not an automatic trial acceptance decision. Review critical KPI guardrails, sample coverage, traffic mix, statistical significance and feature-specific acceptance criteria before concluding.`:'Add data to generate a trial assessment.';$('assessment').textContent=msg;renderAcceptance();}
 function render(){renderRows();renderDashboard();saveWorkspace()}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
