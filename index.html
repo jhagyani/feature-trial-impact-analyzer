@@ -167,10 +167,9 @@ th{background:#edf4fc;color:#38516f}
    </div>
   </div>
   <div class="card">
-   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0 0 5px">14-day daily KPI trend</h2><p class="small" style="margin:0">Demonstration dataset: 7 pre-trial days followed by 7 post-trial days. The feature activation boundary is between Day 7 and Day 8.</p></div><div class="field" style="min-width:240px"><label for="trendKpi">Select KPI trend</label><select id="trendKpi" onchange="renderTrendChart()"><option>DL User Throughput</option><option>RRC Setup Success Rate</option><option>Call Drop Rate</option></select></div></div>
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 id="dailyTrendTitle" style="margin:0 0 5px">Select a KPI to view its 14-day trend</h2><p class="small" id="dailyTrendSubtitle" style="margin:0">Import actual daily Network Level KPI measurements using the Daily_Network_KPI worksheet.</p></div><div class="field" style="min-width:240px"><label for="trendKpi">Network KPI</label><select id="trendKpi" onchange="renderTrendChart()"><option value="">No daily KPI data imported</option></select></div></div>
    <div class="chartbox" style="height:350px;margin-top:15px"><canvas id="dailyTrendChart"></canvas></div>
-   <div class="notice">Sample values are synthetic and intended only to demonstrate daily trend visualization. They are not operator measurements and must not be used for engineering acceptance. Day 1–7 represent pre-trial; Day 8–14 represent post-trial.</div>
-   <div class="table-wrap"><table><thead><tr><th>Day</th><th>Period</th><th>DL User Throughput (Mbps)</th><th>RRC Setup Success Rate (%)</th><th>Call Drop Rate (%)</th></tr></thead><tbody id="dailyTrendRows"></tbody></table></div>
+   <div class="table-wrap"><table><thead><tr><th>Day</th><th>Period</th><th>KPI Value</th></tr></thead><tbody id="dailyTrendRows"></tbody></table></div>
   </div>
   <div class="two">
    <div class="card"><h3>Network-level KPI comparison</h3><div class="chartbox"><canvas id="networkChart"></canvas></div><p class="small">Uses Network Level records only.</p></div>
@@ -312,10 +311,7 @@ function restoreWorkspace(){
 }
 const TABLE_PAGE_SIZE=100;
 let observationPage=0,cellRankingPage=0,cellRankingCache=null;
-const sampleDailyTrends=[
- {day:'Day 1',period:'Pre-trial',throughput:44.8,rrc:98.12,drop:0.82},{day:'Day 2',period:'Pre-trial',throughput:45.3,rrc:98.08,drop:0.80},{day:'Day 3',period:'Pre-trial',throughput:44.5,rrc:98.15,drop:0.84},{day:'Day 4',period:'Pre-trial',throughput:45.1,rrc:98.10,drop:0.81},{day:'Day 5',period:'Pre-trial',throughput:45.6,rrc:98.18,drop:0.79},{day:'Day 6',period:'Pre-trial',throughput:44.9,rrc:98.11,drop:0.83},{day:'Day 7',period:'Pre-trial',throughput:45.2,rrc:98.14,drop:0.80},
- {day:'Day 8',period:'Post-trial',throughput:47.1,rrc:98.25,drop:0.76},{day:'Day 9',period:'Post-trial',throughput:48.4,rrc:98.32,drop:0.73},{day:'Day 10',period:'Post-trial',throughput:49.2,rrc:98.40,drop:0.70},{day:'Day 11',period:'Post-trial',throughput:50.1,rrc:98.48,drop:0.68},{day:'Day 12',period:'Post-trial',throughput:50.8,rrc:98.55,drop:0.66},{day:'Day 13',period:'Post-trial',throughput:51.4,rrc:98.61,drop:0.64},{day:'Day 14',period:'Post-trial',throughput:52.0,rrc:98.68,drop:0.62}
-];
+
 const $=id=>document.getElementById(id);
 function val(id){return $(id).value}
 function setup(){return {trialName:val('trialName'),featureName:val('featureName'),technology:val('technology'),trialId:val('trialId'),cellCount:Number(val('cellCount'))||0,preDays:Number(val('preDays'))||0,postDays:Number(val('postDays'))||0,threshold:Number(val('threshold'))||0}}
@@ -615,13 +611,24 @@ function renderAcceptance(){
  $('acceptanceChecks').innerHTML=checks.map(c=>`<tr><td>${c[0]}</td><td>${c[1]}</td><td>${statusPill(c[2]?'Improved':'Deteriorated')}</td></tr>`).join('');
 }
 function renderTrendChart(){
- if(!window.Chart)return;
- const key=val('trendKpi')==='DL User Throughput'?'throughput':val('trendKpi')==='RRC Setup Success Rate'?'rrc':'drop';
- const unit=key==='throughput'?'Mbps':'%';
- if(dailyTrendChart)dailyTrendChart.destroy();
- const markerPlugin={id:'trialBoundary',afterDraw(chart){const x=chart.scales.x;if(!x)return;const ctx=chart.ctx;const px=x.getPixelForValue(6.5);ctx.save();ctx.setLineDash([6,5]);ctx.strokeStyle='#d97706';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px,chart.chartArea.top);ctx.lineTo(px,chart.chartArea.bottom);ctx.stroke();ctx.fillStyle='#92400e';ctx.font='12px Arial';ctx.textAlign='center';ctx.fillText('Feature activated',px,chart.chartArea.top+14);ctx.restore();}};
- dailyTrendChart=new Chart($('dailyTrendChart'),{type:'line',data:{labels:sampleDailyTrends.map(x=>x.day),datasets:[{label:`${val('trendKpi')} (${unit})`,data:sampleDailyTrends.map(x=>x[key]),borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.12)',fill:true,tension:.28,pointRadius:4,pointBackgroundColor:sampleDailyTrends.map(x=>x.period==='Pre-trial'?'#2563eb':'#ea580c'),pointBorderColor:sampleDailyTrends.map(x=>x.period==='Pre-trial'?'#1d4ed8':'#c2410c'),pointBorderWidth:2,segment:{borderColor:ctx=>ctx.p0DataIndex<6?'#2563eb':'#ea580c'}}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>`${c.parsed.y.toFixed(key==='rrc'||key==='drop'?2:1)} ${unit}`}}},scales:{y:{title:{display:true,text:unit},beginAtZero:false},x:{grid:{display:false}}}},plugins:[markerPlugin]});
- $('dailyTrendRows').innerHTML=sampleDailyTrends.map(x=>`<tr><td>${x.day}</td><td>${x.period}</td><td>${x.throughput.toFixed(1)}</td><td>${x.rrc.toFixed(2)}</td><td>${x.drop.toFixed(2)}</td></tr>`).join('');
+ if(!window.Chart||!$('dailyTrendChart'))return;
+ const select=$('trendKpi'),available=[...new Set(dailyNetworkData.map(r=>r.kpi))].sort((a,b)=>a.localeCompare(b)),previous=select.value;
+ select.innerHTML=available.length?available.map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join(''):'<option value="">No daily KPI data imported</option>';
+ if(available.includes(previous))select.value=previous;else if(available.length)select.value=available[0];
+ const kpi=select.value,rows=dailyNetworkData.filter(r=>r.kpi===kpi).sort((a,b)=>a.day-b.day);
+ if(dailyTrendChart){dailyTrendChart.destroy();dailyTrendChart=null;}
+ if(!kpi||rows.length!==14){
+  $('dailyTrendTitle').textContent='No 14-day network KPI data available';
+  $('dailyTrendSubtitle').textContent='Add 14 actual daily measurements for each Network Level KPI in the Daily_Network_KPI worksheet. No sample values are displayed.';
+  $('dailyTrendRows').innerHTML='<tr><td colspan="3">No imported daily Network KPI measurements.</td></tr>';
+  const canvas=$('dailyTrendChart');canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);return;
+ }
+ const meta=rows[0],labels=rows.map(r=>r.dayLabel||('Day '+r.day)),values=rows.map(r=>r.value);
+ $('dailyTrendTitle').textContent=kpi+' – 14-Day Trend';
+ $('dailyTrendSubtitle').textContent='Actual daily Network Level measurements · '+meta.unit+' · Days 1–7 Pre-trial, Days 8–14 Post-trial.';
+ const markerPlugin={id:'dailyTrialBoundaryDashboard',afterDraw(chart){const x=chart.scales.x;if(!x)return;const px=x.getPixelForValue(6.5),ctx=chart.ctx;ctx.save();ctx.setLineDash([6,5]);ctx.strokeStyle='#d97706';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px,chart.chartArea.top);ctx.lineTo(px,chart.chartArea.bottom);ctx.stroke();ctx.fillStyle='#92400e';ctx.font='11px Arial';ctx.textAlign='center';ctx.fillText('Feature activated',px,chart.chartArea.top+13);ctx.restore();}};
+ dailyTrendChart=new Chart($('dailyTrendChart'),{type:'line',data:{labels,datasets:[{label:kpi+' ('+meta.unit+')',data:values,borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.12)',fill:true,tension:.28,pointRadius:4,pointBackgroundColor:rows.map(r=>r.day<=7?'#2563eb':'#ea580c'),pointBorderColor:rows.map(r=>r.day<=7?'#1d4ed8':'#c2410c'),pointBorderWidth:2,segment:{borderColor:ctx=>ctx.p0DataIndex<6?'#2563eb':'#ea580c'}}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>' '+fmt(c.parsed.y)+' '+meta.unit,afterLabel:c=>'Period: '+rows[c.dataIndex].period}}},scales:{y:{title:{display:true,text:meta.unit},beginAtZero:false},x:{grid:{display:false},ticks:{autoSkip:false,maxRotation:35,minRotation:0}}}},plugins:[markerPlugin]});
+ $('dailyTrendRows').innerHTML=rows.map(r=>'<tr><td>'+esc(r.dayLabel||('Day '+r.day))+'</td><td>'+r.period+'</td><td>'+fmt(r.value)+' '+esc(r.unit)+'</td></tr>').join('');
 }
 function executiveSummaryData(){
  const net=aggregateNetwork().map(r=>({...r,level:'Network'}));
