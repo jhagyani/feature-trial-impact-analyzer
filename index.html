@@ -56,7 +56,7 @@ th{background:#edf4fc;color:#38516f}
 .rank-details summary:after{content:"＋";float:right;font-size:16px}
 .rank-details[open] summary:after{content:"−"}
 .rank-details-content{padding:12px}
-@media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.kpis{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
+@media(max-width:850px){.daily-trend-grid{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}.kpis{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
 @media(max-width:520px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.card{padding:15px}.wrap{padding:0 11px 35px}}
 
 
@@ -67,7 +67,7 @@ th{background:#edf4fc;color:#38516f}
 
 @media print{body>*{visibility:hidden!important}#executive,#executive *{visibility:visible!important}#executive{display:block!important;position:absolute;left:0;top:0;width:100%;padding:0;margin:0}.tabs,header,.footer{display:none!important}#executive .actions{display:none!important}.card{break-inside:avoid;box-shadow:none!important}}
 .executive-hero{border-top:4px solid #0f83b8}
-.executive-chart-row{align-items:stretch;gap:14px}.executive-chart-row>.card{min-width:0;margin-bottom:17px}.executive-chart-row .chartbox{min-width:0}.category-legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:10px}.category-legend span{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#526178}.category-legend i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.daily-trend-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:14px}.daily-trend-card{min-width:0;border:1px solid #dce7f4;border-radius:11px;padding:13px;background:#fff}.daily-trend-card h3{margin:0 0 8px;color:#17345b;font-size:14px}.daily-trend-card .chartbox{height:260px;min-width:0}.executive-chart-row{align-items:stretch;gap:14px}.executive-chart-row>.card{min-width:0;margin-bottom:17px}.executive-chart-row .chartbox{min-width:0}.category-legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:10px}.category-legend span{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#526178}.category-legend i{display:inline-block;width:10px;height:10px;border-radius:3px}
 </style>
 </head>
 <body>
@@ -166,11 +166,7 @@ th{background:#edf4fc;color:#38516f}
     <div class="metric"><div class="label">Unchanged / below threshold</div><div class="value" id="mOther">0</div><div class="sub">Neutral or small movement</div></div>
    </div>
   </div>
-  <div class="card">
-   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 id="dailyTrendTitle" style="margin:0 0 5px">Select a KPI to view its 14-day trend</h2><p class="small" id="dailyTrendSubtitle" style="margin:0">Import actual daily Network Level KPI measurements using the Daily_Network_KPI worksheet.</p></div><div class="field" style="min-width:240px"><label for="trendKpi">Network KPI</label><select id="trendKpi" onchange="renderTrendChart()"><option value="">No daily KPI data imported</option></select></div></div>
-   <div class="chartbox" style="height:350px;margin-top:15px"><canvas id="dailyTrendChart"></canvas></div>
-   <div class="table-wrap"><table><thead><tr><th>Day</th><th>Period</th><th>KPI Value</th></tr></thead><tbody id="dailyTrendRows"></tbody></table></div>
-  </div>
+  <div class="card"><h2>14-day Network KPI trends · All imported KPIs</h2><p class="small">Actual daily Network Level measurements. Days 1–7 are Pre-trial and Days 8–14 are Post-trial.</p><div id="dailyTrendGrid" class="daily-trend-grid"><p class="small">Import daily Network KPI measurements to display the trend charts.</p></div></div>
   <div class="two">
    <div class="card"><h3>Network-level KPI comparison</h3><div class="chartbox"><canvas id="networkChart"></canvas></div><p class="small">Uses Network Level records only.</p></div>
    <div class="card"><h3>Cell-level KPI mean comparison</h3><div class="chartbox"><canvas id="cellChart"></canvas></div><p class="small">Unweighted mean of entered cell values, grouped by KPI name.</p></div>
@@ -248,7 +244,7 @@ th{background:#edf4fc;color:#38516f}
    <div class="card"><h2>Management view · network KPI outcomes</h2><p class="small">Network-level KPI classifications against configured improvement thresholds.</p><div class="chartbox"><canvas id="execOutcomeChart"></canvas></div><div id="execManagementNarrative" class="notice">Import data to generate the management summary.</div></div>
    <div class="card"><h2>Engineering view · guardrail risk</h2><p class="small">Cell-level guardrail findings are retained as engineering investigation indicators, not causal conclusions.</p><div class="chartbox"><canvas id="execRiskChart"></canvas></div><div id="execEngineeringNarrative" class="notice">Import data to generate engineering priorities.</div></div>
   </div>
-  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 id="execTrendTitle" style="margin:0 0 7px">Select a KPI to view its 14-day trend</h2><p class="small" id="execTrendSubtitle" style="margin:0">Upload 14 daily Network Level measurements for each KPI using the Daily_Network_KPI worksheet.</p></div><div class="field" style="min-width:260px"><label for="execTrendKpi">Network KPI</label><select id="execTrendKpi" onchange="renderExecutiveTrendChart()"><option value="">No daily KPI data imported</option></select></div></div><div class="chartbox" style="height:420px;margin-top:14px"><canvas id="execTrendChart"></canvas></div></div>
+  <div class="card"><h2>14-day Network KPI trends · All imported KPIs</h2><p class="small">Actual daily Network Level measurements for every imported KPI. Days 1–7 are Pre-trial and Days 8–14 are Post-trial.</p><div id="execTrendGrid" class="daily-trend-grid"><p class="small">Import daily Network KPI measurements to display the trend charts.</p></div></div>
   <div class="card"><h2>Top KPI improvements</h2><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Level</th><th>Pre</th><th>Post</th><th>Change</th><th>Direction</th><th>Result</th></tr></thead><tbody id="execPositiveRows"></tbody></table></div></div>
   <div class="card"><h2>KPIs requiring attention</h2><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Level</th><th>Pre</th><th>Post</th><th>Change</th><th>Direction</th><th>Result</th></tr></thead><tbody id="execNegativeRows"></tbody></table></div></div>
   <div class="card"><h2>Guardrail failure breakdown</h2><p class="small">Failed guardrail observations grouped by KPI. A cell may appear under more than one KPI; affected-cell counts are unique within each KPI.</p><div class="table-wrap"><table><thead><tr><th>Guardrail KPI</th><th>Failed records</th><th>Unique affected cells</th><th>Critical</th><th>High</th><th>Moderate</th><th>Minor</th></tr></thead><tbody id="execGuardrailBreakdown"></tbody></table></div></div>
@@ -611,24 +607,18 @@ function renderAcceptance(){
  $('acceptanceChecks').innerHTML=checks.map(c=>`<tr><td>${c[0]}</td><td>${c[1]}</td><td>${statusPill(c[2]?'Improved':'Deteriorated')}</td></tr>`).join('');
 }
 function renderTrendChart(){
- if(!window.Chart||!$('dailyTrendChart'))return;
- const select=$('trendKpi'),available=[...new Set(dailyNetworkData.map(r=>r.kpi))].sort((a,b)=>a.localeCompare(b)),previous=select.value;
- select.innerHTML=available.length?available.map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join(''):'<option value="">No daily KPI data imported</option>';
- if(available.includes(previous))select.value=previous;else if(available.length)select.value=available[0];
- const kpi=select.value,rows=dailyNetworkData.filter(r=>r.kpi===kpi).sort((a,b)=>a.day-b.day);
- if(dailyTrendChart){dailyTrendChart.destroy();dailyTrendChart=null;}
- if(!kpi||rows.length!==14){
-  $('dailyTrendTitle').textContent='No 14-day network KPI data available';
-  $('dailyTrendSubtitle').textContent='Add 14 actual daily measurements for each Network Level KPI in the Daily_Network_KPI worksheet. No sample values are displayed.';
-  $('dailyTrendRows').innerHTML='<tr><td colspan="3">No imported daily Network KPI measurements.</td></tr>';
-  const canvas=$('dailyTrendChart');canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);return;
- }
- const meta=rows[0],labels=rows.map(r=>r.dayLabel||('Day '+r.day)),values=rows.map(r=>r.value);
- $('dailyTrendTitle').textContent=kpi+' – 14-Day Trend';
- $('dailyTrendSubtitle').textContent='Actual daily Network Level measurements · '+meta.unit+' · Days 1–7 Pre-trial, Days 8–14 Post-trial.';
- const markerPlugin={id:'dailyTrialBoundaryDashboard',afterDraw(chart){const x=chart.scales.x;if(!x)return;const px=x.getPixelForValue(6.5),ctx=chart.ctx;ctx.save();ctx.setLineDash([6,5]);ctx.strokeStyle='#d97706';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px,chart.chartArea.top);ctx.lineTo(px,chart.chartArea.bottom);ctx.stroke();ctx.fillStyle='#92400e';ctx.font='11px Arial';ctx.textAlign='center';ctx.fillText('Feature activated',px,chart.chartArea.top+13);ctx.restore();}};
- dailyTrendChart=new Chart($('dailyTrendChart'),{type:'line',data:{labels,datasets:[{label:kpi+' ('+meta.unit+')',data:values,borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.12)',fill:true,tension:.28,pointRadius:4,pointBackgroundColor:rows.map(r=>r.day<=7?'#2563eb':'#ea580c'),pointBorderColor:rows.map(r=>r.day<=7?'#1d4ed8':'#c2410c'),pointBorderWidth:2,segment:{borderColor:ctx=>ctx.p0DataIndex<6?'#2563eb':'#ea580c'}}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>' '+fmt(c.parsed.y)+' '+meta.unit,afterLabel:c=>'Period: '+rows[c.dataIndex].period}}},scales:{y:{title:{display:true,text:meta.unit},beginAtZero:false},x:{grid:{display:false},ticks:{autoSkip:false,maxRotation:35,minRotation:0}}}},plugins:[markerPlugin]});
- $('dailyTrendRows').innerHTML=rows.map(r=>'<tr><td>'+esc(r.dayLabel||('Day '+r.day))+'</td><td>'+r.period+'</td><td>'+fmt(r.value)+' '+esc(r.unit)+'</td></tr>').join('');
+ if(!window.Chart||!$('dailyTrendGrid'))return;
+ const groups=[...new Set(dailyNetworkData.map(r=>r.kpi))].sort((a,b)=>a.localeCompare(b)),grid=$('dailyTrendGrid');
+ Object.keys(charts).filter(k=>k.startsWith('dailyTrend_')).forEach(k=>{charts[k].destroy();delete charts[k];});
+ if(!groups.length){grid.innerHTML='<p class="small">No imported daily Network KPI measurements. Add 14 actual daily values for each Network KPI.</p>';return;}
+ grid.innerHTML=groups.map((k,i)=>'<div class="daily-trend-card"><h3>'+esc(k)+' · 14-Day Trend</h3><p class="small">Actual daily measurements · '+esc((dailyNetworkData.find(r=>r.kpi===k)||{}).unit||'')+'</p><div class="chartbox"><canvas id="dailyTrendCanvas'+i+'"></canvas></div></div>').join('');
+ groups.forEach((k,i)=>{
+  const rows=dailyNetworkData.filter(r=>r.kpi===k).sort((a,b)=>a.day-b.day),canvas=$('dailyTrendCanvas'+i),key='dailyTrend_'+i;
+  if(rows.length!==14){canvas.parentElement.innerHTML='<p class="small">Incomplete daily series: '+rows.length+' of 14 days imported.</p>';return;}
+  const meta=rows[0],labels=rows.map(r=>r.dayLabel||('Day '+r.day)),values=rows.map(r=>r.value);
+  const marker={id:'dailyBoundaryDash'+i,afterDraw(c){const x=c.scales.x;if(!x)return;const px=x.getPixelForValue(6.5),ctx=c.ctx;ctx.save();ctx.setLineDash([6,5]);ctx.strokeStyle='#d97706';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px,c.chartArea.top);ctx.lineTo(px,c.chartArea.bottom);ctx.stroke();ctx.fillStyle='#92400e';ctx.font='10px Arial';ctx.textAlign='center';ctx.fillText('Feature activated',px,c.chartArea.top+12);ctx.restore();}};
+  charts[key]=new Chart(canvas,{type:'line',data:{labels,datasets:[{label:k+' ('+meta.unit+')',data:values,borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.12)',fill:true,tension:.28,pointRadius:3,pointBackgroundColor:rows.map(r=>r.day<=7?'#2563eb':'#ea580c'),pointBorderColor:rows.map(r=>r.day<=7?'#1d4ed8':'#c2410c'),pointBorderWidth:2,segment:{borderColor:c=>c.p0DataIndex<6?'#2563eb':'#ea580c'}}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>' '+fmt(c.parsed.y)+' '+meta.unit,afterLabel:c=>'Period: '+rows[c.dataIndex].period}}},scales:{y:{title:{display:true,text:meta.unit},beginAtZero:false},x:{grid:{display:false},ticks:{autoSkip:false,maxRotation:35,minRotation:0}}}},plugins:[marker]});
+ });
 }
 function executiveSummaryData(){
  const net=aggregateNetwork().map(r=>({...r,level:'Network'}));
@@ -657,22 +647,18 @@ function makeCountChart(id,labels,values,label){
  charts[id]=new Chart($(id),{type:'bar',data:{labels,datasets:[{label,data:values,backgroundColor:labels.map(x=>palette[x]||'#64748b'),borderColor:labels.map(x=>palette[x]||'#64748b'),borderWidth:1,borderRadius:7,maxBarThickness:58}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0},title:{display:true,text:'Number of records'},grid:{color:'rgba(148,163,184,.22)'}},x:{grid:{display:false}}}}});
 }
 function renderExecutiveTrendChart(){
- if(!window.Chart||!$('execTrendChart'))return;
- const select=$('execTrendKpi'),available=[...new Set(dailyNetworkData.map(r=>r.kpi))].sort((a,b)=>a.localeCompare(b)),previous=select.value;
- select.innerHTML=available.length?available.map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join(''):'<option value="">No daily KPI data imported</option>';
- if(available.includes(previous))select.value=previous;else if(available.length)select.value=available[0];
- const kpi=select.value,rows=dailyNetworkData.filter(r=>r.kpi===kpi).sort((x,y)=>x.day-y.day);
- if(charts.execTrendChart){charts.execTrendChart.destroy();delete charts.execTrendChart;}
- if(!kpi||rows.length!==14){
-  $('execTrendTitle').textContent='No 14-day network KPI data available';
-  $('execTrendSubtitle').textContent='Add 14 actual daily measurements for each Network Level KPI in the Daily_Network_KPI worksheet. No sample values are displayed in this report.';
-  const canvas=$('execTrendChart');canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);return;
- }
- const meta=rows[0],labels=rows.map(r=>r.dayLabel||('Day '+r.day)),values=rows.map(r=>r.value);
- $('execTrendTitle').textContent=kpi+' – 14-Day Trend';
- $('execTrendSubtitle').textContent='Actual daily Network Level measurements · '+meta.unit+' · Days 1–7 Pre-trial, Days 8–14 Post-trial.';
- const markerPlugin={id:'dailyTrialBoundary',afterDraw(chart){const x=chart.scales.x;if(!x)return;const px=x.getPixelForValue(6.5),ctx=chart.ctx;ctx.save();ctx.setLineDash([6,5]);ctx.strokeStyle='#d97706';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px,chart.chartArea.top);ctx.lineTo(px,chart.chartArea.bottom);ctx.stroke();ctx.fillStyle='#92400e';ctx.font='11px Arial';ctx.textAlign='center';ctx.fillText('Feature activated',px,chart.chartArea.top+13);ctx.restore();}};
- charts.execTrendChart=new Chart($('execTrendChart'),{type:'line',data:{labels,datasets:[{label:kpi+' ('+meta.unit+')',data:values,borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.12)',fill:true,tension:.25,pointRadius:4,pointBackgroundColor:rows.map(r=>r.day<=7?'#2563eb':'#ea580c'),pointBorderColor:rows.map(r=>r.day<=7?'#1d4ed8':'#c2410c'),pointBorderWidth:2,segment:{borderColor:ctx=>ctx.p0DataIndex<6?'#2563eb':'#ea580c'}}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>' '+fmt(c.parsed.y)+' '+meta.unit,afterLabel:c=>'Period: '+rows[c.dataIndex].period}}},scales:{y:{title:{display:true,text:meta.unit},beginAtZero:false},x:{grid:{display:false},ticks:{autoSkip:false,maxRotation:35,minRotation:0}}}},plugins:[markerPlugin]});
+ if(!window.Chart||!$('execTrendGrid'))return;
+ const groups=[...new Set(dailyNetworkData.map(r=>r.kpi))].sort((a,b)=>a.localeCompare(b)),grid=$('execTrendGrid');
+ Object.keys(charts).filter(k=>k.startsWith('execDailyTrend_')).forEach(k=>{charts[k].destroy();delete charts[k];});
+ if(!groups.length){grid.innerHTML='<p class="small">No imported daily Network KPI measurements. Add 14 actual daily values for each Network KPI.</p>';return;}
+ grid.innerHTML=groups.map((k,i)=>'<div class="daily-trend-card"><h3>'+esc(k)+' · 14-Day Trend</h3><p class="small">Actual daily measurements · '+esc((dailyNetworkData.find(r=>r.kpi===k)||{}).unit||'')+'</p><div class="chartbox"><canvas id="execDailyTrendCanvas'+i+'"></canvas></div></div>').join('');
+ groups.forEach((k,i)=>{
+  const rows=dailyNetworkData.filter(r=>r.kpi===k).sort((a,b)=>a.day-b.day),canvas=$('execDailyTrendCanvas'+i),key='execDailyTrend_'+i;
+  if(rows.length!==14){canvas.parentElement.innerHTML='<p class="small">Incomplete daily series: '+rows.length+' of 14 days imported.</p>';return;}
+  const meta=rows[0],labels=rows.map(r=>r.dayLabel||('Day '+r.day)),values=rows.map(r=>r.value);
+  const marker={id:'dailyBoundaryExec'+i,afterDraw(c){const x=c.scales.x;if(!x)return;const px=x.getPixelForValue(6.5),ctx=c.ctx;ctx.save();ctx.setLineDash([6,5]);ctx.strokeStyle='#d97706';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px,c.chartArea.top);ctx.lineTo(px,c.chartArea.bottom);ctx.stroke();ctx.fillStyle='#92400e';ctx.font='10px Arial';ctx.textAlign='center';ctx.fillText('Feature activated',px,c.chartArea.top+12);ctx.restore();}};
+  charts[key]=new Chart(canvas,{type:'line',data:{labels,datasets:[{label:k+' ('+meta.unit+')',data:values,borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.12)',fill:true,tension:.28,pointRadius:3,pointBackgroundColor:rows.map(r=>r.day<=7?'#2563eb':'#ea580c'),pointBorderColor:rows.map(r=>r.day<=7?'#1d4ed8':'#c2410c'),pointBorderWidth:2,segment:{borderColor:c=>c.p0DataIndex<6?'#2563eb':'#ea580c'}}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>' '+fmt(c.parsed.y)+' '+meta.unit,afterLabel:c=>'Period: '+rows[c.dataIndex].period}}},scales:{y:{title:{display:true,text:meta.unit},beginAtZero:false},x:{grid:{display:false},ticks:{autoSkip:false,maxRotation:35,minRotation:0}}}},plugins:[marker]});
+ });
 }
 function renderExecutiveSummary(){
  const d=executiveSummaryData(),decision=acceptanceEvaluation();
