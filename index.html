@@ -59,6 +59,10 @@ th{background:#edf4fc;color:#38516f}
 @media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.kpis{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
 @media(max-width:520px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.card{padding:15px}.wrap{padding:0 11px 35px}}
 
+
+/* Sticky table headers for long KPI and ranking tables */
+.table-wrap{max-height:68vh;overflow:auto;overscroll-behavior:contain;position:relative}
+.table-wrap thead th{position:sticky;top:0;z-index:5;background:#f1f6fc;box-shadow:0 1px 0 #d8e2ee}
 </style>
 </head>
 <body>
