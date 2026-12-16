@@ -545,8 +545,9 @@ function renderTrialImpactInsights(){
   return '<tr><td>'+(i+1)+'</td><td>'+esc(g.cell)+'</td><td>'+g.kpiCount+'</td><td>'+g.maxAdverse.toFixed(2)+'%</td><td>'+g.cumulativeAdverse.toFixed(2)+'%</td><td>'+esc(focus)+'</td></tr>';
  };
  $('insightPriorityTopRows').innerHTML=d.priority.slice(0,5).map(priorityHtml).join('')||'<tr><td colspan="6">No affected cells available.</td></tr>';
- $('insightPriorityRows').innerHTML=d.priority.map(priorityHtml).join('')||'<tr><td colspan="6">No affected cells available.</td></tr>';
- const priorityDetails=$('insightPriorityDetails');if(priorityDetails)priorityDetails.querySelector('summary').textContent='Show all priority cells ('+d.priority.length.toLocaleString()+' cells)';
+ // The expanded table contains only the rows after the five-row preview, with original overall ranks.
+ $('insightPriorityRows').innerHTML=d.priority.slice(5).map((g,i)=>priorityHtml(g,i+5)).join('')||'<tr><td colspan="6">No additional priority cells beyond the top five.</td></tr>';
+ const priorityDetails=$('insightPriorityDetails');if(priorityDetails)priorityDetails.querySelector('summary').textContent='Show remaining priority cells ('+Math.max(0,d.priority.length-5).toLocaleString()+' more)';
 }
 function renderAcceptance(){
  const a=acceptanceEvaluation();
