@@ -762,7 +762,7 @@ function downloadTemplate(){
   ['4G/5G Feature Trial Impact Analyzer – Excel Template Instructions'],
   ['Sheet','Purpose','Instructions'],
   ['KPI_Data','Pre/post KPI observations','Keep this sheet format. Add Network and Cell records as required. Network KPI_Name must be unique for each Network KPI.'],
-  ['Daily_Network_KPI','Actual daily Network Level measurements','Enter exactly 14 rows for every Network KPI you want to chart.'],
+  ['Daily_Network_KPI','Actual daily Network Level measurements','Enter exactly 14 rows for every Network KPI listed in KPI_Data.'],
   ['KPI_Name','Must match KPI_Data exactly','The KPI must exist in KPI_Data with Level = Network.'],
   ['Category / Unit / Direction','Must match KPI_Data','Use the same Category, Unit and Direction as the matching Network KPI row.'],
   ['Day_Number','Required integer 1 to 14','Enter each day once for each KPI. Days 1–7 are Pre-trial; Days 8–14 are Post-trial.'],
@@ -831,7 +831,8 @@ function validateDailyNetworkWorksheet(ws,networkRows){
   seen.add(key);groups.set(kpi.toLowerCase(),(groups.get(kpi.toLowerCase())||0)+1);
   valid.push({kpi,category,unit,direction,day,dayLabel,period:day<=7?'Pre-trial':'Post-trial',value});
  }
- groups.forEach((count,kpi)=>{if(count!==14)errors.push('KPI "'+kpi+'" has '+count+' daily rows; exactly 14 rows (Day 1–14) are required.');});
+ if(nonBlank===0)return {valid:[],errors:[],total:0};
+ networkMap.forEach((base,kpi)=>{const count=groups.get(kpi)||0;if(count!==14)errors.push('Network KPI "'+base.kpi+'" has '+count+' daily rows; exactly 14 rows (Day 1–14) are required.');});
  return {valid,errors,total:nonBlank};
 }
 function validateKpiWorksheet(ws){
