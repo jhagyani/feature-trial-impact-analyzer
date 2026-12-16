@@ -29,6 +29,32 @@ header h1{margin:9px 0 7px;font-size:clamp(24px,4vw,36px)}header p{margin:0;colo
 .pill{display:inline-block;padding:4px 8px;border-radius:20px;font-size:11px;font-weight:800}.improved{background:#dcfce7;color:#166534}.declined{background:#fee2e2;color:#991b1b}.unchanged{background:#e2e8f0;color:#475569}.neutral{background:#e0f2fe;color:#075985}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.chartbox{height:310px;position:relative}
 .hidden{display:none!important}.footer{text-align:center;color:#64748b;font-size:12px;padding:20px}
+/* Visual polish: soft tinted canvas, richer cards, and clearer section hierarchy. */
+body{background:radial-gradient(circle at 8% 0%,#e0f2fe 0,transparent 28%),radial-gradient(circle at 92% 8%,#ede9fe 0,transparent 25%),linear-gradient(180deg,#f5f8ff 0%,#eef4fb 100%)}
+header{background:linear-gradient(118deg,#101b3d 0%,#174477 58%,#087e91 100%);position:relative;overflow:hidden}
+header:after{content:"";position:absolute;width:360px;height:360px;border:1px solid rgba(255,255,255,.13);border-radius:50%;right:5%;top:-235px;box-shadow:0 0 0 35px rgba(255,255,255,.035),0 0 0 75px rgba(255,255,255,.025);pointer-events:none}
+.wrap{margin-top:20px}
+.tabs{padding:8px;background:rgba(255,255,255,.72);border:1px solid rgba(148,163,184,.25);border-radius:14px;backdrop-filter:blur(8px)}
+.tab{transition:background .18s,border-color .18s,transform .18s}.tab:hover{transform:translateY(-1px);border-color:#93c5fd}
+.card{background:linear-gradient(145deg,#fff 0%,#fbfdff 100%);border-color:#d8e3f1;box-shadow:0 8px 24px rgba(30,64,110,.065)}
+.card h2{color:#17345b}
+.metric{background:linear-gradient(145deg,#fff 0%,#f2f8ff 100%);border-color:#d7e5f4}
+.metric:nth-child(4n+2){background:linear-gradient(145deg,#fff 0%,#f0fdfa 100%)}
+.metric:nth-child(4n+3){background:linear-gradient(145deg,#fff 0%,#f5f3ff 100%)}
+th{background:#edf4fc;color:#38516f}
+.notice{background:linear-gradient(100deg,#eff6ff,#f0f9ff)}
+.btn{background:linear-gradient(110deg,#2563eb,#0f83b8);box-shadow:0 3px 8px rgba(37,99,235,.14)}
+.btn.secondary{background:#e7efff;color:#1d4ed8;box-shadow:none}
+.panel.active{animation:panelIn .22s ease-out}
+@keyframes panelIn{from{opacity:.65;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+.rank-preview{border:1px solid #dce7f4;border-radius:11px;overflow:hidden;background:#fff}
+.rank-preview-head{padding:10px 13px;background:linear-gradient(90deg,#eaf3ff,#effafc);font-size:12px;font-weight:750;color:#24476c}
+.rank-details{margin-top:12px;border:1px solid #d8e3f1;border-radius:11px;background:#fbfdff;overflow:hidden}
+.rank-details summary{cursor:pointer;list-style:none;padding:13px 15px;font-size:13px;font-weight:750;color:#1d4ed8;background:linear-gradient(90deg,#eff6ff,#f0fdfa)}
+.rank-details summary::-webkit-details-marker{display:none}
+.rank-details summary:after{content:"＋";float:right;font-size:16px}
+.rank-details[open] summary:after{content:"−"}
+.rank-details-content{padding:12px}
 @media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.kpis{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
 @media(max-width:520px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.card{padding:15px}.wrap{padding:0 11px 35px}}
 </style>
@@ -140,7 +166,7 @@ header h1{margin:9px 0 7px;font-size:clamp(24px,4vw,36px)}header p{margin:0;colo
   </div>
   <div class="card"><h2>Network-level results</h2><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Category</th><th>Pre</th><th>Post</th><th>Change</th><th>Direction</th><th>Status</th></tr></thead><tbody id="networkRows"></tbody></table></div></div>
   <div class="card"><h2>Cell-level results</h2><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Cells</th><th>Mean pre</th><th>Mean post</th><th>Mean change</th><th>Direction</th><th>Status</th></tr></thead><tbody id="cellRows"></tbody></table></div></div>
-  <div class="card"><h2>Cell-level success analysis</h2><p class="small">Each cell is assessed individually against its own pre-trial value and applicable threshold. Rankings are performed separately within each KPI.</p><div class="kpis" style="margin:14px 0"><div class="metric"><div class="label">Cell KPI records</div><div class="value" id="cellRecordCount">0</div></div><div class="metric"><div class="label">Improved records</div><div class="value" id="cellImprovedCount">0</div></div><div class="metric"><div class="label">Deteriorated records</div><div class="value" id="cellDeclinedCount">0</div></div><div class="metric"><div class="label">Unchanged / baseline zero</div><div class="value" id="cellOtherCount">0</div></div></div><h3>KPI-wise cell distribution</h3><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Total cells</th><th>Improved</th><th>Deteriorated</th><th>Other</th><th>Improved share</th></tr></thead><tbody id="cellDistributionRows"></tbody></table></div><h3 style="margin-top:20px">Cell ranking within each KPI</h3><div class="field" style="max-width:340px;margin:10px 0"><label>Filter KPI</label><select id="cellRankFilter" onchange="renderCellRanking()"><option value="all">All KPIs</option></select></div><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Cell ID</th><th>Pre</th><th>Post</th><th>Change</th><th>Direction-adjusted change</th><th>Status</th></tr></thead><tbody id="cellRankingRows"></tbody></table></div><div id="cellRankingPager" class="actions" style="justify-content:space-between;align-items:center;margin-top:8px"></div></div>
+  <div class="card"><h2>Cell-level success analysis</h2><p class="small">Each cell is assessed individually against its own pre-trial value and applicable threshold. Rankings are performed separately within each KPI.</p><div class="kpis" style="margin:14px 0"><div class="metric"><div class="label">Cell KPI records</div><div class="value" id="cellRecordCount">0</div></div><div class="metric"><div class="label">Improved records</div><div class="value" id="cellImprovedCount">0</div></div><div class="metric"><div class="label">Deteriorated records</div><div class="value" id="cellDeclinedCount">0</div></div><div class="metric"><div class="label">Unchanged / baseline zero</div><div class="value" id="cellOtherCount">0</div></div></div><h3>KPI-wise cell distribution</h3><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Total cells</th><th>Improved</th><th>Deteriorated</th><th>Other</th><th>Improved share</th></tr></thead><tbody id="cellDistributionRows"></tbody></table></div><h3 style="margin-top:20px">Cell ranking within each KPI</h3><div class="field" style="max-width:340px;margin:10px 0"><label>Filter KPI</label><select id="cellRankFilter" onchange="renderCellRanking()"><option value="all">All KPIs</option></select></div><div class="rank-preview"><div class="rank-preview-head">Top 5 cell records · quick view</div><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Cell ID</th><th>Pre</th><th>Post</th><th>Change</th><th>Direction-adjusted change</th><th>Status</th></tr></thead><tbody id="cellRankingTopRows"></tbody></table></div></div><details class="rank-details" id="cellRankingDetails"><summary>Show all cell records and rankings</summary><div class="rank-details-content"><p class="small">Full cell-level ranking. Results are paginated to keep the page responsive.</p><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Cell ID</th><th>Pre</th><th>Post</th><th>Change</th><th>Direction-adjusted change</th><th>Status</th></tr></thead><tbody id="cellRankingRows"></tbody></table></div><div id="cellRankingPager" class="actions" style="justify-content:space-between;align-items:center;margin-top:8px"></div></div></details></div>
   <div class="card"><h2>Trial assessment</h2><div id="assessment" class="notice">Add data to generate a trial assessment.</div></div>
   <div class="card"><h2>Trial acceptance decision</h2>
    <div id="acceptanceDecision" class="notice">Add KPI data and configure acceptance criteria to calculate a decision.</div>
@@ -322,9 +348,13 @@ function renderCellRanking(){
  }
  const rows=cellRankingCache.rows,total=rows.length,pages=Math.max(1,Math.ceil(total/TABLE_PAGE_SIZE));
  cellRankingPage=Math.min(cellRankingPage,pages-1);
+ const rowHtml=r=>`<tr><td>${esc(r.kpi)}</td><td>${esc(r.cell)}</td><td>${fmt(r.pre)} ${esc(r.unit)}</td><td>${fmt(r.post)} ${esc(r.unit)}</td><td>${fmt(r.change)}%</td><td>${fmt(r.directional)}%</td><td>${statusPill(r.status)}</td></tr>`;
+ $('cellRankingTopRows').innerHTML=rows.slice(0,5).map(rowHtml).join('')||'<tr><td colspan="7">No cell-level records available.</td></tr>';
  const start=cellRankingPage*TABLE_PAGE_SIZE;
- $('cellRankingRows').innerHTML=rows.slice(start,start+TABLE_PAGE_SIZE).map(r=>`<tr><td>${esc(r.kpi)}</td><td>${esc(r.cell)}</td><td>${fmt(r.pre)} ${esc(r.unit)}</td><td>${fmt(r.post)} ${esc(r.unit)}</td><td>${fmt(r.change)}%</td><td>${fmt(r.directional)}%</td><td>${statusPill(r.status)}</td></tr>`).join('')||'<tr><td colspan="7">No cell-level records available.</td></tr>';
+ $('cellRankingRows').innerHTML=rows.slice(start,start+TABLE_PAGE_SIZE).map(rowHtml).join('')||'<tr><td colspan="7">No cell-level records available.</td></tr>';
  $('cellRankingPager')&&renderPager('cellRankingPager',cellRankingPage,pages,'changeCellRankingPage');
+ const details=$('cellRankingDetails');
+ if(details)details.querySelector('summary').textContent='Show all cell records and rankings ('+total.toLocaleString()+' records)';
 }
 function changeCellRankingPage(delta){cellRankingPage=Math.max(0,Math.min(Math.ceil((cellRankingCache?.rows.length||0)/TABLE_PAGE_SIZE)-1,cellRankingPage+delta));renderCellRankingPageOnly();}
 function renderCellRankingPageOnly(){
