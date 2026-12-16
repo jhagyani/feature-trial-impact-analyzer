@@ -168,11 +168,15 @@ header h1{margin:9px 0 7px;font-size:clamp(24px,4vw,36px)}header p{margin:0;colo
    <p class="small">Severity classification: Minor = adverse movement above 0% and up to 2%; Moderate = above 2% and up to 5%; High = above 5% and up to 10%; Critical = above 10%. Baseline-zero records are not assigned a percentage severity. Always validate source data and engineering context before action.</p>
   </div>
   <div class="card" id="trialImpactInsights">
-   <h2>Trial impact insights</h2>
-   <p class="small">Engineering triage based on the imported observations. These are descriptive patterns and prioritisation aids, not causal findings or automatic feature recommendations.</p>
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <div><h2 style="margin:0 0 5px">Trial impact insights</h2><p class="small" style="margin:0">Engineering triage based on the imported observations. These are descriptive patterns and prioritisation aids, not causal findings or automatic feature recommendations.</p></div>
+    <button class="btn secondary" onclick="exportTrialImpactInsights()">Download Trial Impact Insights Excel</button>
+   </div>
    <div class="kpis" style="margin:14px 0">
     <div class="metric"><div class="label">KPIs consistently improved</div><div class="value" id="insightConsistentKpis">0</div><div class="sub">At least 80% of cells improved</div></div>
-    <div class="metric"><div class="label">Cells with multiple guardrail failures</div><div class="value" id="insightMultiFailureCells">0</div><div class="sub">Two or more failed guardrail KPIs</div></div>
+    <div class="metric"><div class="label">Cells with exactly one guardrail failure</div><div class="value" id="insightSingleFailureCells">0</div><div class="sub">One failed guardrail KPI</div></div>
+    <div class="metric"><div class="label">Cells with 2+ failures</div><div class="value" id="insightMultiFailureCells">0</div><div class="sub">Two or more failed guardrail KPIs</div></div>
+    <div class="metric"><div class="label">Cells with 3+ failures</div><div class="value" id="insightThreeFailureCells">0</div><div class="sub">Three or more failed guardrail KPIs</div></div>
     <div class="metric"><div class="label">Most affected category</div><div class="value" id="insightTopCategory" style="font-size:19px">—</div><div class="sub" id="insightTopCategorySub">No failures</div></div>
     <div class="metric"><div class="label">Cells with any guardrail failure</div><div class="value" id="insightAffectedCells">0</div><div class="sub">Unique cells, not KPI records</div></div>
    </div>
@@ -447,6 +451,11 @@ function trialImpactInsightData(){
   g.maxAdverse=Math.max(g.maxAdverse,r.adverse);g.cumulativeAdverse+=r.adverse;g.records.push(r);
  });
  const cellList=Object.values(cells).map(g=>({...g,kpiCount:g.kpis.size,kpiNames:[...g.kpis],categoryNames:[...g.categories]}));
+ const cellCounts={
+  exactlyOne:cellList.filter(g=>g.kpiCount===1).length,
+  twoOrMore:cellList.filter(g=>g.kpiCount>=2).length,
+  threeOrMore:cellList.filter(g=>g.kpiCount>=3).length
+ };
  const multi=cellList.filter(g=>g.kpiCount>=2).sort((a,b)=>b.kpiCount-a.kpiCount||b.cumulativeAdverse-a.cumulativeAdverse);
  const priority=[...cellList].sort((a,b)=>b.cumulativeAdverse-a.cumulativeAdverse||b.maxAdverse-a.maxAdverse);
  const cats={};
@@ -455,12 +464,37 @@ function trialImpactInsightData(){
   const g=cats[name];g.failures++;if(r.cell)g.cells.add(r.cell);g.sum+=r.adverse;g.max=Math.max(g.max,r.adverse);
  });
  const categories=Object.values(cats).map(g=>({...g,uniqueCells:g.cells.size,average:g.failures?g.sum/g.failures:0})).sort((a,b)=>b.failures-a.failures);
- return {kpis,multi,priority,categories,affectedCells:cellList.length,failedCount:failed.length};
+ return {kpis,multi,priority,categories,cellList,cellCounts,affectedCells:cellList.length,failedCount:failed.length};
+}
+function exportTrialImpactInsights(){
+ if(!window.XLSX){alert('Excel library is not available. Check your internet connection.');return;}
+ const d=trialImpactInsightData(),wb=XLSX.utils.book_new();
+ const summary=[
+  ['Metric','Value'],['Trial',val('trialName')],['Feature / Parameter',val('featureName')],['Trial ID',val('trialId')],
+  ['Declared cells',Number(val('cellCount'))||0],['Unique cells with guardrail failures',d.affectedCells],
+  ['Cells with exactly one failed guardrail KPI',d.cellCounts.exactlyOne],['Cells with two or more failed guardrail KPIs',d.cellCounts.twoOrMore],
+  ['Cells with three or more failed guardrail KPIs',d.cellCounts.threeOrMore],['Failed guardrail records',d.failedCount],
+  ['Configured guardrail tolerance (%)',Math.max(0,Number(val('guardrailTolerance'))||0)],
+  ['Consistency definition','At least 80% of observed cell records classified Improved using the configured KPI threshold.'],
+  ['Cumulative adverse movement','Triage score only; percentage changes across different KPIs are not physically additive.']
+ ];
+ const kpiRows=d.kpis.map(g=>({KPI:g.kpi,Cells:g.total,Improved:g.improved,Deteriorated:g.deteriorated,Other:g.other,Improved_Share_Pct:Number(g.share.toFixed(2)),Consistency:g.consistent?'Consistent improvement':g.deteriorated>g.improved?'Mixed / adverse':'Not consistent'}));
+ const cellRows=d.cellList.map(g=>({Cell_ID:g.cell,Failed_Guardrail_KPIs:g.kpiCount,KPI_Names:g.kpiNames.join('; '),Categories:g.categoryNames.join('; '),Highest_Adverse_Movement_Pct:Number(g.maxAdverse.toFixed(2)),Cumulative_Adverse_Triage_Score_Pct:Number(g.cumulativeAdverse.toFixed(2))}));
+ const categoryRows=d.categories.map(g=>({Category:g.category,Failed_Records:g.failures,Unique_Affected_Cells:g.uniqueCells,Average_Adverse_Movement_Pct:Number(g.average.toFixed(2)),Maximum_Adverse_Movement_Pct:Number(g.max.toFixed(2))}));
+ const priorityRows=d.priority.map((g,i)=>({Rank:i+1,Cell_ID:g.cell,Failed_Guardrail_KPIs:g.kpiCount,Worst_Adverse_Movement_Pct:Number(g.maxAdverse.toFixed(2)),Cumulative_Adverse_Triage_Score_Pct:Number(g.cumulativeAdverse.toFixed(2)),Review_Focus:g.records.slice().sort((a,b)=>b.adverse-a.adverse).slice(0,2).map(r=>r.kpi+' ('+r.adverse.toFixed(1)+'%)').join('; ')}));
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(summary),'Executive Summary');
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(kpiRows),'KPI Consistency');
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(cellRows),'Cell Guardrail Counts');
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(categoryRows),'Category Analysis');
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(priorityRows),'Priority Cells');
+ XLSX.writeFile(wb,'Trial_Impact_Insights.xlsx');
 }
 function renderTrialImpactInsights(){
  const d=trialImpactInsightData();
  $('insightConsistentKpis').textContent=d.kpis.filter(k=>k.consistent).length;
- $('insightMultiFailureCells').textContent=d.multi.length.toLocaleString();
+ $('insightSingleFailureCells').textContent=d.cellCounts.exactlyOne.toLocaleString();
+ $('insightMultiFailureCells').textContent=d.cellCounts.twoOrMore.toLocaleString();
+ $('insightThreeFailureCells').textContent=d.cellCounts.threeOrMore.toLocaleString();
  $('insightAffectedCells').textContent=d.affectedCells.toLocaleString();
  $('insightTopCategory').textContent=d.categories[0]?.category||'—';
  $('insightTopCategorySub').textContent=d.categories[0]?d.categories[0].failures.toLocaleString()+' failed records':'No failures';
