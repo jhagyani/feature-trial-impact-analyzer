@@ -776,7 +776,7 @@ function exportExcel(){
  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(dailyRows.length?dailyRows:[{KPI_Name:'',Category:'',Unit:'',Direction:'',Day_Number:'',Day_Label:'',Value:''}]),'Daily_Network_KPI');
  XLSX.writeFile(wb,'Feature_Trial_Results.xlsx');
 }
-function normalizeHeader(value){return String(value??'').trim().toLowerCase().replace(/[\\s_-]+/g,'');}
+function normalizeHeader(value){return String(value??'').trim().toLowerCase().replace(/[\s_-]+/g,'');}
 function normalizeHeader(value){return String(value??'').trim().toLowerCase().replace(/[\s_-]+/g,'');}
 function normalizeDirection(value){
  const v=String(value??'').trim().toLowerCase().replace(/\s+/g,' ');
