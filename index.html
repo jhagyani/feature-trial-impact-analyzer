@@ -634,7 +634,7 @@ function executiveSummaryData(){
  return {net,cell,results,improved,declined,other,uniqueCells,declared,coverage,guards,priority,positive,negative};
 }
 function renderExecutiveSummary(){
- const d=executiveSummaryData(),decision=acceptanceDecisionData();
+ const d=executiveSummaryData(),decision=acceptanceEvaluation();
  $('execTrialTitle').textContent=val('trialName')||'Executive Trial Summary';
  $('execMeta').textContent=[val('trialId')?'Trial ID: '+val('trialId'):null,val('featureName')?'Feature: '+val('featureName'):null,val('technology')?'Technology: '+val('technology'):null,'Pre/Post: '+(Number(val('preDays'))||0)+' / '+(Number(val('postDays'))||0)+' days'].filter(Boolean).join(' · ');
  $('execCells').textContent=d.uniqueCells.size.toLocaleString();
@@ -643,9 +643,9 @@ function renderExecutiveSummary(){
  $('execImproved').textContent=d.improved.length.toLocaleString();
  $('execImprovedShare').textContent=(d.results.length?(d.improved.length/d.results.length*100).toFixed(1):'0.0')+'% of results';
  $('execGuardrails').textContent=d.guards.length.toLocaleString();
- const outcome=decision?.outcome||'Insufficient data';
- $('execDecision').className='notice '+(outcome==='PASS'?'success':outcome==='FAIL'?'warn':'');
- $('execDecision').textContent='Trial acceptance screening: '+outcome+'. '+(decision?.reasons?.join(' ')||'Add KPI observations and configure acceptance criteria to calculate a screening result.');
+ const outcome=decision?.outcome||'INCONCLUSIVE';
+ $('execDecision').className='notice '+(outcome==='ACCEPTED'?'success':outcome==='NOT ACCEPTED'?'warn':'');
+ $('execDecision').textContent='Trial acceptance screening: '+outcome+'. '+(decision?.reasons?.join(' ')||'Review the configured acceptance checks and evidence before final sign-off.');
  $('execManagementNarrative').textContent=d.results.length?d.improved.length+' of '+d.results.length+' aggregated KPI results are classified Improved ('+(d.improved.length/d.results.length*100).toFixed(1)+'%). '+d.declined.length+' are Deteriorated and '+d.other+' are unchanged, below threshold or baseline-zero.': 'No KPI results are available yet.';
  $('execEngineeringNarrative').textContent=d.guards.length?d.guards.length+' guardrail records exceed the configured tolerance across '+new Set(d.guards.filter(r=>r.cell).map(r=>r.cell)).size+' unique cells. Review the priority list and validate field context before assigning causes.':'No guardrail records currently exceed the configured tolerance. Continue reviewing KPI consistency and coverage.';
  $('execPositiveRows').innerHTML=d.positive.map(r=>'<tr><td>'+esc(r.kpi)+'</td><td>'+r.level+'</td><td>'+fmt(r.pre)+' '+esc(r.unit)+'</td><td>'+fmt(r.post)+' '+esc(r.unit)+'</td><td>'+fmt(r.change)+'%</td><td>'+r.direction+'</td><td>'+statusPill(r.status)+'</td></tr>').join('')||'<tr><td colspan="7">No improved KPI results.</td></tr>';
