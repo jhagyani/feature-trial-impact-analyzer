@@ -146,6 +146,27 @@ header h1{margin:9px 0 7px;font-size:clamp(24px,4vw,36px)}header p{margin:0;colo
    <div id="acceptanceDecision" class="notice">Add KPI data and configure acceptance criteria to calculate a decision.</div>
    <div class="table-wrap"><table><thead><tr><th>Decision check</th><th>Result</th><th>Status</th></tr></thead><tbody id="acceptanceChecks"></tbody></table></div>
   </div>
+  <div class="card" id="guardrailInvestigation">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <div><h2 style="margin:0 0 5px">Guardrail failure investigation</h2><p class="small" style="margin:0">Cell and Network Guardrail observations that moved adversely beyond the configured tolerance. Severity bands are investigation aids, not acceptance thresholds.</p></div>
+    <button class="btn secondary" onclick="exportGuardrailInvestigation()">Download investigation Excel</button>
+   </div>
+   <div class="kpis" style="margin:14px 0">
+    <div class="metric"><div class="label">Failed guardrail records</div><div class="value" id="guardFailTotal">0</div></div>
+    <div class="metric"><div class="label">Critical (&gt;10%)</div><div class="value" id="guardCriticalCount">0</div></div>
+    <div class="metric"><div class="label">High (&gt;5% to 10%)</div><div class="value" id="guardHighCount">0</div></div>
+    <div class="metric"><div class="label">Moderate (2% to 5%)</div><div class="value" id="guardModerateCount">0</div></div>
+   </div>
+   <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0">
+    <div class="field"><label for="guardrailKpiFilter">Filter by KPI</label><select id="guardrailKpiFilter" onchange="renderGuardrailInvestigation()"><option value="all">All guardrail KPIs</option></select></div>
+    <div class="field"><label for="guardrailSeverityFilter">Filter by severity</label><select id="guardrailSeverityFilter" onchange="renderGuardrailInvestigation()"><option value="all">All severities</option><option value="Critical">Critical (&gt;10%)</option><option value="High">High (&gt;5% to 10%)</option><option value="Moderate">Moderate (2% to 5%)</option><option value="Minor">Minor (&gt;0% to 2%)</option></select></div>
+    <div class="field"><label for="guardrailSearch">Search Cell ID</label><input id="guardrailSearch" placeholder="Enter cell ID" oninput="renderGuardrailInvestigation()"></div>
+   </div>
+   <p class="small" id="guardrailInvestigationSummary">No guardrail failures to investigate.</p>
+   <div class="table-wrap"><table><thead><tr><th>Level</th><th>Cell ID</th><th>KPI</th><th>Pre</th><th>Post</th><th>Raw change</th><th>Adverse movement</th><th>Severity</th></tr></thead><tbody id="guardrailInvestigationRows"></tbody></table></div>
+   <div id="guardrailInvestigationPager" class="actions" style="justify-content:space-between;align-items:center;margin-top:8px"></div>
+   <p class="small">Severity classification: Minor = adverse movement above 0% and up to 2%; Moderate = above 2% and up to 5%; High = above 5% and up to 10%; Critical = above 10%. Baseline-zero records are not assigned a percentage severity. Always validate source data and engineering context before action.</p>
+  </div>
  </section>
 
  <section id="report" class="panel">
@@ -321,6 +342,71 @@ function acceptanceEvaluation(){
  else reasons.push('Insufficient configured evidence to make a decision.');
  return {outcome,targets:targets.length,improvedTargets,targetRate,failedGuards,coverage,coverageDisplay,uniqueCellsCount:uniqueCells.size,declaredCells,coveragePass,targetPass,guardPass,reasons,requiredTargetPct,guardTolerance,minimumCoverage};
 }
+function guardrailInvestigationRows(){
+ const tolerance=Math.max(0,Number(val('guardrailTolerance'))||0);
+ return records.filter(r=>(r.role||'Monitor')==='Guardrail').map(r=>{
+  const c=calc(r);
+  if(c.directional===null||c.directional>=-tolerance)return null;
+  const adverse=-c.directional;
+  const severity=adverse>10?'Critical':adverse>5?'High':adverse>2?'Moderate':'Minor';
+  return {...r,...c,adverse,severity};
+ }).filter(Boolean).sort((a,b)=>b.adverse-a.adverse);
+}
+let guardrailInvestigationPage=0;
+function renderGuardrailInvestigation(){
+ const all=guardrailInvestigationRows();
+ const counts={Critical:0,High:0,Moderate:0,Minor:0};
+ all.forEach(r=>counts[r.severity]++);
+ $('guardFailTotal').textContent=all.length.toLocaleString();
+ $('guardCriticalCount').textContent=counts.Critical.toLocaleString();
+ $('guardHighCount').textContent=counts.High.toLocaleString();
+ $('guardModerateCount').textContent=counts.Moderate.toLocaleString();
+ const kpiFilter=$('guardrailKpiFilter'),currentKpi=kpiFilter.value;
+ const names=[...new Set(records.filter(r=>(r.role||'Monitor')==='Guardrail').map(r=>r.kpi))].sort();
+ kpiFilter.innerHTML='<option value="all">All guardrail KPIs</option>'+names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
+ if(names.includes(currentKpi))kpiFilter.value=currentKpi;
+ const selectedKpi=kpiFilter.value,selectedSeverity=val('guardrailSeverityFilter'),search=val('guardrailSearch').trim().toLowerCase();
+ const rows=all.filter(r=>(selectedKpi==='all'||r.kpi===selectedKpi)&&(selectedSeverity==='all'||r.severity===selectedSeverity)&&(!search||r.cell.toLowerCase().includes(search)));
+ const pages=Math.max(1,Math.ceil(rows.length/TABLE_PAGE_SIZE));
+ guardrailInvestigationPage=Math.min(guardrailInvestigationPage,pages-1);
+ const start=guardrailInvestigationPage*TABLE_PAGE_SIZE;
+ $('guardrailInvestigationSummary').textContent=rows.length.toLocaleString()+' matching failures · '+all.length.toLocaleString()+' total failed guardrail records. Sorted by largest adverse movement first.';
+ $('guardrailInvestigationRows').innerHTML=rows.slice(start,start+TABLE_PAGE_SIZE).map(r=>'<tr><td>'+esc(r.level)+'</td><td>'+esc(r.cell||'—')+'</td><td>'+esc(r.kpi)+'</td><td>'+fmt(r.pre)+' '+esc(r.unit)+'</td><td>'+fmt(r.post)+' '+esc(r.unit)+'</td><td>'+fmt(r.change)+'%</td><td>'+fmt(r.adverse)+'%</td><td>'+statusPill(r.severity)+'</td></tr>').join('')||'<tr><td colspan="8">No matching guardrail failures.</td></tr>';
+ renderPager('guardrailInvestigationPager',guardrailInvestigationPage,pages,'changeGuardrailInvestigationPage');
+}
+function changeGuardrailInvestigationPage(delta){
+ const total=guardrailInvestigationRows().filter(r=>{
+  const k=val('guardrailKpiFilter'),sev=val('guardrailSeverityFilter'),q=val('guardrailSearch').trim().toLowerCase();
+  return (k==='all'||r.kpi===k)&&(sev==='all'||r.severity===sev)&&(!q||r.cell.toLowerCase().includes(q));
+ }).length;
+ guardrailInvestigationPage=Math.max(0,Math.min(Math.ceil(total/TABLE_PAGE_SIZE)-1,guardrailInvestigationPage+delta));
+ renderGuardrailInvestigation();
+}
+function exportGuardrailInvestigation(){
+ if(!window.XLSX){alert('Excel library is not available. Check your internet connection.');return;}
+ const rows=guardrailInvestigationRows();
+ const detail=rows.map(r=>({
+  Level:r.level,Cell_ID:r.cell||'',KPI_Name:r.kpi,Category:r.category,Unit:r.unit,Direction:r.direction,
+  Trial_Role:r.role||'Monitor',Pre_Value:r.pre,Post_Value:r.post,Raw_Change_Pct:r.change,
+  Direction_Adjusted_Change_Pct:r.directional,Adverse_Movement_Pct:r.adverse,
+  Severity:r.severity,Configured_Tolerance_Pct:Math.max(0,Number(val('guardrailTolerance'))||0)
+ }));
+ const summary=[
+  ['Metric','Value'],
+  ['Trial',val('trialName')],['Feature / Parameter',val('featureName')],['Trial ID',val('trialId')],
+  ['Declared cells',Number(val('cellCount'))||0],['Guardrail tolerance (%)',Math.max(0,Number(val('guardrailTolerance'))||0)],
+  ['Failed guardrail records',rows.length],
+  ['Critical (>10%)',rows.filter(r=>r.severity==='Critical').length],
+  ['High (>5% to 10%)',rows.filter(r=>r.severity==='High').length],
+  ['Moderate (2% to 5%)',rows.filter(r=>r.severity==='Moderate').length],
+  ['Minor (>0% to 2%)',rows.filter(r=>r.severity==='Minor').length],
+  ['Methodology','Adverse movement is the negative of direction-adjusted percentage change. Severity bands are investigation aids, not acceptance criteria.']
+ ];
+ const wb=XLSX.utils.book_new();
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(summary),'Investigation Summary');
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(detail),'Failed Guardrails');
+ XLSX.writeFile(wb,'Guardrail_Failure_Investigation.xlsx');
+}
 function renderAcceptance(){
  const a=acceptanceEvaluation();
  const summary=a.outcome==='ACCEPTED'
@@ -346,7 +432,7 @@ function renderTrendChart(){
  dailyTrendChart=new Chart($('dailyTrendChart'),{type:'line',data:{labels:sampleDailyTrends.map(x=>x.day),datasets:[{label:`${val('trendKpi')} (${unit})`,data:sampleDailyTrends.map(x=>x[key]),borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.12)',fill:true,tension:.28,pointRadius:4,pointBackgroundColor:sampleDailyTrends.map(x=>x.period==='Pre-trial'?'#2563eb':'#ea580c'),pointBorderColor:sampleDailyTrends.map(x=>x.period==='Pre-trial'?'#1d4ed8':'#c2410c'),pointBorderWidth:2,segment:{borderColor:ctx=>ctx.p0DataIndex<6?'#2563eb':'#ea580c'}}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>`${c.parsed.y.toFixed(key==='rrc'||key==='drop'?2:1)} ${unit}`}}},scales:{y:{title:{display:true,text:unit},beginAtZero:false},x:{grid:{display:false}}}},plugins:[markerPlugin]});
  $('dailyTrendRows').innerHTML=sampleDailyTrends.map(x=>`<tr><td>${x.day}</td><td>${x.period}</td><td>${x.throughput.toFixed(1)}</td><td>${x.rrc.toFixed(2)}</td><td>${x.drop.toFixed(2)}</td></tr>`).join('');
 }
-function renderDashboard(){let net=aggregateNetwork(),cell=aggregateCell(),all=[...net,...cell.map(x=>({status:x.status}))];$('mTotal').textContent=records.length;$('mImproved').textContent=all.filter(x=>x.status==='Improved').length;$('mDeclined').textContent=all.filter(x=>x.status==='Deteriorated').length;$('mOther').textContent=all.filter(x=>!['Improved','Deteriorated'].includes(x.status)).length;renderTable('networkRows',net);renderTable('cellRows',cell,true);makeChart('networkChart',net.map(x=>x.kpi),net.map(x=>x.pre),net.map(x=>x.post));makeChart('cellChart',cell.map(x=>x.kpi),cell.map(x=>x.pre),cell.map(x=>x.post));renderCellSuccess();renderTrendChart();
+function renderDashboard(){let net=aggregateNetwork(),cell=aggregateCell(),all=[...net,...cell.map(x=>({status:x.status}))];$('mTotal').textContent=records.length;$('mImproved').textContent=all.filter(x=>x.status==='Improved').length;$('mDeclined').textContent=all.filter(x=>x.status==='Deteriorated').length;$('mOther').textContent=all.filter(x=>!['Improved','Deteriorated'].includes(x.status)).length;renderTable('networkRows',net);renderTable('cellRows',cell,true);makeChart('networkChart',net.map(x=>x.kpi),net.map(x=>x.pre),net.map(x=>x.post));makeChart('cellChart',cell.map(x=>x.kpi),cell.map(x=>x.pre),cell.map(x=>x.post));renderCellSuccess();renderTrendChart();renderGuardrailInvestigation();
 let improved=all.filter(x=>x.status==='Improved').length,declined=all.filter(x=>x.status==='Deteriorated').length,other=all.length-improved-declined;let msg=all.length?`Assessment based on ${all.length} KPI-level results: ${improved} improved, ${declined} deteriorated and ${other} unchanged/below threshold. This is a descriptive summary, not an automatic trial acceptance decision. Review critical KPI guardrails, sample coverage, traffic mix, statistical significance and feature-specific acceptance criteria before concluding.`:'Add data to generate a trial assessment.';$('assessment').textContent=msg;renderAcceptance();}
 function render(){renderRows();renderDashboard();saveWorkspace()}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
