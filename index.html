@@ -330,7 +330,7 @@ function addObservation(){let level=val('level'),cell=val('cell').trim(),kpi=val
 records.push({id:Date.now()+Math.random(),level,cell,category:val('category'),kpi,unit:val('unit'),direction:val('direction'),pre,post,threshold:val('rowThreshold')===''?null:Number(val('rowThreshold')),role:val('trialRole')||'Monitor'});render();clearEntry();}
 function clearEntry(){['cell','kpi','unit','pre','post','rowThreshold'].forEach(x=>$(x).value='')}
 function removeRecord(id){records=records.filter(r=>r.id!==id);cellRankingCache=null;render()}
-function clearAll(){if(confirm('Remove all KPI observations?')){records=[];observationPage=0;cellRankingCache=null;render()}}
+function clearAll(){if(confirm('Remove all KPI observations and daily Network KPI values?')){records=[];dailyNetworkData=[];observationPage=0;cellRankingCache=null;render();renderExecutiveSummary();saveWorkspace(true)}}
 function renderRows(){
  const total=records.length,pages=Math.max(1,Math.ceil(total/TABLE_PAGE_SIZE));
  observationPage=Math.min(observationPage,pages-1);
@@ -703,7 +703,7 @@ function buildExecutiveReportHTML(){
  const decisionReasons=(a.reasons||[]).map(x=>'<li>'+esc(x)+'</li>').join('')||'<li>No failed screening rule was reported. Confirm evidence and approval requirements before sign-off.</li>';
  const outcomeImage=$('execOutcomeChart')?.toDataURL('image/png')||'';
  const riskImage=$('execRiskChart')?.toDataURL('image/png')||'';
- const trendImage=$('execTrendChart')?.toDataURL('image/png')||'';
+ const trendImage=dailyNetworkData.length?($('execTrendChart')?.toDataURL('image/png')||''):'';
  const trendTitle=esc($('execTrendTitle')?.textContent||'14-day Network KPI trend');
  const img=(src,alt)=>src?'<img class="chart" src="'+src+'" alt="'+alt+'">':'<p class="muted">Chart unavailable. Refer to the tables below.</p>';
  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+trial+' | Executive Trial Report</title><style>'+
