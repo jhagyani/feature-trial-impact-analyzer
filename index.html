@@ -265,6 +265,9 @@ function acceptanceEvaluation(){
  const uniqueCells=new Set(cellRows.map(r=>r.cell).filter(Boolean));
  const declaredCells=Math.max(0,Number(val('cellCount'))||0);
  const coverage=cellRows.length && declaredCells>0 ? uniqueCells.size/declaredCells*100 : null;
+ // Keep the raw ratio for rule evaluation, but never display coverage above 100%.
+ // A separate count warning exposes any mismatch between observed and declared cells.
+ const coverageDisplay=coverage===null?null:Math.min(coverage,100);
  const coveragePass=!cellRows.length || coverage===null || coverage>=minimumCoverage;
  const targetPass=targets.length ? targetRate>=requiredTargetPct : val('requireTarget')==='no';
  const guardPass=failedGuards.length===0;
@@ -276,7 +279,7 @@ function acceptanceEvaluation(){
  if(targets.length && targetPass && guardPass && coveragePass) outcome='ACCEPTED';
  else if((targets.length || guards.length) && (!guardPass || (targets.length && !targetPass))) outcome='NOT ACCEPTED';
  else reasons.push('Insufficient configured evidence to make a decision.');
- return {outcome,targets:targets.length,improvedTargets,targetRate,failedGuards,coverage,coveragePass,targetPass,guardPass,reasons,requiredTargetPct,guardTolerance,minimumCoverage};
+ return {outcome,targets:targets.length,improvedTargets,targetRate,failedGuards,coverage,coverageDisplay,uniqueCellsCount:uniqueCells.size,declaredCells,coveragePass,targetPass,guardPass,reasons,requiredTargetPct,guardTolerance,minimumCoverage};
 }
 function renderAcceptance(){
  const a=acceptanceEvaluation();
@@ -290,7 +293,7 @@ function renderAcceptance(){
  const checks=[
   ['Target KPI improvement',a.targets?`${a.improvedTargets}/${a.targets} improved (${a.targetRate.toFixed(1)}%)`:'No Target KPIs assigned',a.targetPass],
   ['Critical guardrails',`${a.failedGuards.length} adverse record(s) beyond ${a.guardTolerance}% tolerance`,a.guardPass],
-  ['Cell coverage',a.coverage===null?'Not assessed':`${a.coverage.toFixed(1)}% of declared cells represented`,a.coveragePass]
+  ['Cell coverage',a.coverage===null?'Not assessed':`${a.coverageDisplay.toFixed(1)}% of declared cells represented${a.uniqueCellsCount>a.declaredCells?` (${a.uniqueCellsCount.toLocaleString()} unique cells observed; ${a.declaredCells.toLocaleString()} declared)` : ''}`,a.coveragePass]
  ];
  $('acceptanceChecks').innerHTML=checks.map(c=>`<tr><td>${c[0]}</td><td>${c[1]}</td><td>${statusPill(c[2]?'Improved':'Deteriorated')}</td></tr>`).join('');
 }
@@ -428,7 +431,7 @@ function reportHTML(){
  const improved=all.filter(x=>x.status==='Improved').length,declined=all.filter(x=>x.status==='Deteriorated').length,other=all.length-improved-declined;
  const date=new Date().toLocaleString();
  const resultRows=[...net.map(r=>({level:'Network',role:r.role||'Monitor',kpi:r.kpi,pre:r.pre,post:r.post,change:r.change,status:r.status,unit:r.unit})),...cell.map(r=>({level:'Cell mean (unweighted)',role:[...new Set(cellRows.filter(x=>x.kpi===r.kpi).map(x=>x.role||'Monitor'))].join(', '),kpi:r.kpi,pre:r.pre,post:r.post,change:r.change,status:r.status,unit:r.unit}))];
- const decisionRows=[['Target KPI improvement',a.targets?`${a.improvedTargets}/${a.targets} improved (${a.targetRate.toFixed(1)}%)`:'No Target KPIs assigned',a.targetPass],['Critical guardrails',`${a.failedGuards.length} adverse record(s) beyond ${a.guardTolerance}% tolerance`,a.guardPass],['Cell coverage',a.coverage===null?'Not assessed':`${a.coverage.toFixed(1)}% of declared cells represented`,a.coveragePass]];
+ const decisionRows=[['Target KPI improvement',a.targets?`${a.improvedTargets}/${a.targets} improved (${a.targetRate.toFixed(1)}%)`:'No Target KPIs assigned',a.targetPass],['Critical guardrails',`${a.failedGuards.length} adverse record(s) beyond ${a.guardTolerance}% tolerance`,a.guardPass],['Cell coverage',a.coverage===null?'Not assessed':`${a.coverageDisplay.toFixed(1)}% of declared cells represented${a.uniqueCellsCount>a.declaredCells?` (${a.uniqueCellsCount.toLocaleString()} unique cells observed; ${a.declaredCells.toLocaleString()} declared)` : ''}`,a.coveragePass]];
  const distribution={};cellRows.forEach(r=>{let g=distribution[r.kpi]??={total:0,improved:0,deteriorated:0,other:0};g.total++;if(r.status==='Improved')g.improved++;else if(r.status==='Deteriorated')g.deteriorated++;else g.other++;});
  const safeRows=resultRows.map(r=>`<tr><td>${esc(r.level)}</td><td>${esc(r.role)}</td><td>${esc(r.kpi)}</td><td>${fmt(r.pre)} ${esc(r.unit)}</td><td>${fmt(r.post)} ${esc(r.unit)}</td><td>${fmt(r.change)}%</td><td><span class="tag ${r.status==='Improved'?'good':r.status==='Deteriorated'?'bad':'neutral'}">${esc(r.status)}</span></td></tr>`).join('');
  const checks=decisionRows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td><span class="tag ${r[2]?'good':'bad'}">${r[2]?'PASS':'CHECK'}</span></td></tr>`).join('');
