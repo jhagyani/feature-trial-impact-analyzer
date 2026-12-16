@@ -1,4 +1,4 @@
-# 4G/5G Feature Trial Impact Analyzer — Version 1.4
+# 4G/5G Feature Trial Impact Analyzer
 
 A static browser-based demonstration app for comparing network-level and cell-level 4G/5G feature-trial KPIs.
 
