@@ -167,6 +167,25 @@ header h1{margin:9px 0 7px;font-size:clamp(24px,4vw,36px)}header p{margin:0;colo
    <div id="guardrailInvestigationPager" class="actions" style="justify-content:space-between;align-items:center;margin-top:8px"></div>
    <p class="small">Severity classification: Minor = adverse movement above 0% and up to 2%; Moderate = above 2% and up to 5%; High = above 5% and up to 10%; Critical = above 10%. Baseline-zero records are not assigned a percentage severity. Always validate source data and engineering context before action.</p>
   </div>
+  <div class="card" id="trialImpactInsights">
+   <h2>Trial impact insights</h2>
+   <p class="small">Engineering triage based on the imported observations. These are descriptive patterns and prioritisation aids, not causal findings or automatic feature recommendations.</p>
+   <div class="kpis" style="margin:14px 0">
+    <div class="metric"><div class="label">KPIs consistently improved</div><div class="value" id="insightConsistentKpis">0</div><div class="sub">At least 80% of cells improved</div></div>
+    <div class="metric"><div class="label">Cells with multiple guardrail failures</div><div class="value" id="insightMultiFailureCells">0</div><div class="sub">Two or more failed guardrail KPIs</div></div>
+    <div class="metric"><div class="label">Most affected category</div><div class="value" id="insightTopCategory" style="font-size:19px">—</div><div class="sub" id="insightTopCategorySub">No failures</div></div>
+    <div class="metric"><div class="label">Cells with any guardrail failure</div><div class="value" id="insightAffectedCells">0</div><div class="sub">Unique cells, not KPI records</div></div>
+   </div>
+   <h3>KPI consistency across cells</h3>
+   <div class="table-wrap"><table><thead><tr><th>KPI</th><th>Cells</th><th>Improved</th><th>Deteriorated</th><th>Other</th><th>Improved share</th><th>Consistency</th></tr></thead><tbody id="insightKpiRows"></tbody></table></div>
+   <h3 style="margin-top:20px">Cells with multiple guardrail failures</h3>
+   <div class="table-wrap"><table><thead><tr><th>Cell ID</th><th>Failed guardrail KPIs</th><th>Categories affected</th><th>Highest adverse movement</th><th>Cumulative adverse movement*</th></tr></thead><tbody id="insightMultiCellRows"></tbody></table></div>
+   <h3 style="margin-top:20px">Guardrail failure concentration by KPI category</h3>
+   <div class="table-wrap"><table><thead><tr><th>Category</th><th>Failed records</th><th>Unique affected cells</th><th>Average adverse movement</th><th>Maximum adverse movement</th></tr></thead><tbody id="insightCategoryRows"></tbody></table></div>
+   <h3 style="margin-top:20px">Highest-priority cells for engineering review</h3>
+   <div class="table-wrap"><table><thead><tr><th>Rank</th><th>Cell ID</th><th>Failed guardrail KPIs</th><th>Worst adverse movement</th><th>Cumulative adverse movement*</th><th>Suggested review focus</th></tr></thead><tbody id="insightPriorityRows"></tbody></table></div>
+   <p class="small">*Cumulative adverse movement is the sum of adverse percentage changes across failed guardrail KPI records for a cell. It is a triage score only; percentages across different KPIs are not physically additive and should not be interpreted as a measured network impact. “Consistently improved” means at least 80% of observed cells for that KPI were classified Improved under the configured threshold.</p>
+  </div>
  </section>
 
  <section id="report" class="panel">
@@ -408,6 +427,51 @@ function exportGuardrailInvestigation(){
  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(detail),'Failed Guardrails');
  XLSX.writeFile(wb,'Guardrail_Failure_Investigation.xlsx');
 }
+function trialImpactInsightData(){
+ const cellRows=cellRecordsWithCalc();
+ const byKpi={};
+ cellRows.forEach(r=>{
+  const key=r.kpi+'|'+r.direction+'|'+r.unit;
+  byKpi[key]??={kpi:r.kpi,total:0,improved:0,deteriorated:0,other:0};
+  const g=byKpi[key];g.total++;
+  if(r.status==='Improved')g.improved++;
+  else if(r.status==='Deteriorated')g.deteriorated++;
+  else g.other++;
+ });
+ const kpis=Object.values(byKpi).map(g=>({...g,share:g.total?g.improved/g.total*100:0,consistent:g.total>0&&g.improved/g.total>=0.8})).sort((a,b)=>b.share-a.share);
+ const failed=guardrailInvestigationRows();
+ const cells={};
+ failed.filter(r=>r.level==='Cell'&&r.cell).forEach(r=>{
+  cells[r.cell]??={cell:r.cell,failures:0,kpis:new Set(),categories:new Set(),maxAdverse:0,cumulativeAdverse:0,records:[]};
+  const g=cells[r.cell];g.failures++;g.kpis.add(r.kpi);g.categories.add(r.category||'Other');
+  g.maxAdverse=Math.max(g.maxAdverse,r.adverse);g.cumulativeAdverse+=r.adverse;g.records.push(r);
+ });
+ const cellList=Object.values(cells).map(g=>({...g,kpiCount:g.kpis.size,kpiNames:[...g.kpis],categoryNames:[...g.categories]}));
+ const multi=cellList.filter(g=>g.kpiCount>=2).sort((a,b)=>b.kpiCount-a.kpiCount||b.cumulativeAdverse-a.cumulativeAdverse);
+ const priority=[...cellList].sort((a,b)=>b.cumulativeAdverse-a.cumulativeAdverse||b.maxAdverse-a.maxAdverse);
+ const cats={};
+ failed.forEach(r=>{
+  const name=r.category||'Other';cats[name]??={category:name,failures:0,cells:new Set(),sum:0,max:0};
+  const g=cats[name];g.failures++;if(r.cell)g.cells.add(r.cell);g.sum+=r.adverse;g.max=Math.max(g.max,r.adverse);
+ });
+ const categories=Object.values(cats).map(g=>({...g,uniqueCells:g.cells.size,average:g.failures?g.sum/g.failures:0})).sort((a,b)=>b.failures-a.failures);
+ return {kpis,multi,priority,categories,affectedCells:cellList.length,failedCount:failed.length};
+}
+function renderTrialImpactInsights(){
+ const d=trialImpactInsightData();
+ $('insightConsistentKpis').textContent=d.kpis.filter(k=>k.consistent).length;
+ $('insightMultiFailureCells').textContent=d.multi.length.toLocaleString();
+ $('insightAffectedCells').textContent=d.affectedCells.toLocaleString();
+ $('insightTopCategory').textContent=d.categories[0]?.category||'—';
+ $('insightTopCategorySub').textContent=d.categories[0]?d.categories[0].failures.toLocaleString()+' failed records':'No failures';
+ $('insightKpiRows').innerHTML=d.kpis.map(g=>'<tr><td>'+esc(g.kpi)+'</td><td>'+g.total.toLocaleString()+'</td><td>'+g.improved.toLocaleString()+'</td><td>'+g.deteriorated.toLocaleString()+'</td><td>'+g.other.toLocaleString()+'</td><td>'+g.share.toFixed(1)+'%</td><td>'+severityPill(g.consistent?'Consistent improvement':g.deteriorated>g.improved?'Mixed / adverse':'Not consistent')+'</td></tr>').join('')||'<tr><td colspan="7">No cell-level KPI records available.</td></tr>';
+ $('insightMultiCellRows').innerHTML=d.multi.slice(0,20).map(g=>'<tr><td>'+esc(g.cell)+'</td><td>'+g.kpiCount+'</td><td>'+esc(g.categoryNames.join(', '))+'</td><td>'+g.maxAdverse.toFixed(2)+'%</td><td>'+g.cumulativeAdverse.toFixed(2)+'%</td></tr>').join('')||'<tr><td colspan="5">No cells have multiple failed guardrail KPIs.</td></tr>';
+ $('insightCategoryRows').innerHTML=d.categories.map(g=>'<tr><td>'+esc(g.category)+'</td><td>'+g.failures.toLocaleString()+'</td><td>'+g.uniqueCells.toLocaleString()+'</td><td>'+g.average.toFixed(2)+'%</td><td>'+g.max.toFixed(2)+'%</td></tr>').join('')||'<tr><td colspan="5">No guardrail failures available.</td></tr>';
+ $('insightPriorityRows').innerHTML=d.priority.slice(0,20).map((g,i)=>{
+  const focus=g.records.sort((a,b)=>b.adverse-a.adverse).slice(0,2).map(r=>r.kpi+' ('+r.adverse.toFixed(1)+'%)').join('; ');
+  return '<tr><td>'+(i+1)+'</td><td>'+esc(g.cell)+'</td><td>'+g.kpiCount+'</td><td>'+g.maxAdverse.toFixed(2)+'%</td><td>'+g.cumulativeAdverse.toFixed(2)+'%</td><td>'+esc(focus)+'</td></tr>';
+ }).join('')||'<tr><td colspan="6">No affected cells available.</td></tr>';
+}
 function renderAcceptance(){
  const a=acceptanceEvaluation();
  const summary=a.outcome==='ACCEPTED'
@@ -433,7 +497,7 @@ function renderTrendChart(){
  dailyTrendChart=new Chart($('dailyTrendChart'),{type:'line',data:{labels:sampleDailyTrends.map(x=>x.day),datasets:[{label:`${val('trendKpi')} (${unit})`,data:sampleDailyTrends.map(x=>x[key]),borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.12)',fill:true,tension:.28,pointRadius:4,pointBackgroundColor:sampleDailyTrends.map(x=>x.period==='Pre-trial'?'#2563eb':'#ea580c'),pointBorderColor:sampleDailyTrends.map(x=>x.period==='Pre-trial'?'#1d4ed8':'#c2410c'),pointBorderWidth:2,segment:{borderColor:ctx=>ctx.p0DataIndex<6?'#2563eb':'#ea580c'}}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>`${c.parsed.y.toFixed(key==='rrc'||key==='drop'?2:1)} ${unit}`}}},scales:{y:{title:{display:true,text:unit},beginAtZero:false},x:{grid:{display:false}}}},plugins:[markerPlugin]});
  $('dailyTrendRows').innerHTML=sampleDailyTrends.map(x=>`<tr><td>${x.day}</td><td>${x.period}</td><td>${x.throughput.toFixed(1)}</td><td>${x.rrc.toFixed(2)}</td><td>${x.drop.toFixed(2)}</td></tr>`).join('');
 }
-function renderDashboard(){let net=aggregateNetwork(),cell=aggregateCell(),all=[...net,...cell.map(x=>({status:x.status}))];$('mTotal').textContent=records.length;$('mImproved').textContent=all.filter(x=>x.status==='Improved').length;$('mDeclined').textContent=all.filter(x=>x.status==='Deteriorated').length;$('mOther').textContent=all.filter(x=>!['Improved','Deteriorated'].includes(x.status)).length;renderTable('networkRows',net);renderTable('cellRows',cell,true);makeChart('networkChart',net.map(x=>x.kpi),net.map(x=>x.pre),net.map(x=>x.post));makeChart('cellChart',cell.map(x=>x.kpi),cell.map(x=>x.pre),cell.map(x=>x.post));renderCellSuccess();renderTrendChart();renderGuardrailInvestigation();
+function renderDashboard(){let net=aggregateNetwork(),cell=aggregateCell(),all=[...net,...cell.map(x=>({status:x.status}))];$('mTotal').textContent=records.length;$('mImproved').textContent=all.filter(x=>x.status==='Improved').length;$('mDeclined').textContent=all.filter(x=>x.status==='Deteriorated').length;$('mOther').textContent=all.filter(x=>!['Improved','Deteriorated'].includes(x.status)).length;renderTable('networkRows',net);renderTable('cellRows',cell,true);makeChart('networkChart',net.map(x=>x.kpi),net.map(x=>x.pre),net.map(x=>x.post));makeChart('cellChart',cell.map(x=>x.kpi),cell.map(x=>x.pre),cell.map(x=>x.post));renderCellSuccess();renderTrendChart();renderGuardrailInvestigation();renderTrialImpactInsights();
 let improved=all.filter(x=>x.status==='Improved').length,declined=all.filter(x=>x.status==='Deteriorated').length,other=all.length-improved-declined;let msg=all.length?`Assessment based on ${all.length} KPI-level results: ${improved} improved, ${declined} deteriorated and ${other} unchanged/below threshold. This is a descriptive summary, not an automatic trial acceptance decision. Review critical KPI guardrails, sample coverage, traffic mix, statistical significance and feature-specific acceptance criteria before concluding.`:'Add data to generate a trial assessment.';$('assessment').textContent=msg;renderAcceptance();}
 function render(){renderRows();renderDashboard();saveWorkspace()}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
