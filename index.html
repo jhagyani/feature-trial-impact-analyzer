@@ -141,9 +141,8 @@ th{background:#edf4fc;color:#38516f}
   </div>
   <div class="card">
    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">KPI observations</h2><button class="btn danger" onclick="clearAll()">Clear all observations</button></div>
-   <div class="rank-preview" style="margin-top:12px"><div class="rank-preview-head">Latest 5 observations · quick view</div><div class="table-wrap"><table><thead><tr><th>Level</th><th>Cell ID</th><th>Category</th><th>KPI</th><th>Unit</th><th>Direction</th><th>Role</th><th>Pre</th><th>Post</th><th>Change</th><th>Status</th><th></th></tr></thead><tbody id="dataTopRows"></tbody></table></div></div>
-   <p class="small" id="rowCount">0 observations</p>
-   <details class="rank-details" id="observationsDetails"><summary>Show remaining KPI observations</summary><div class="rank-details-content"><p class="small">Continuing after the five-row preview above. All remaining observations are preserved and paginated.</p><div class="table-wrap"><table><tbody id="dataRows"></tbody></table></div><div id="observationPager" class="actions" style="justify-content:space-between;align-items:center;margin-top:8px"></div></div></details>
+   <div class="rank-preview" style="margin-top:12px"><div class="rank-preview-head">KPI observations · top 5 shown initially</div><div class="table-wrap"><table><thead><tr><th>Level</th><th>Cell ID</th><th>Category</th><th>KPI</th><th>Unit</th><th>Direction</th><th>Role</th><th>Pre</th><th>Post</th><th>Change</th><th>Status</th><th></th></tr></thead><tbody id="dataTopRows"></tbody><tbody id="dataRows" hidden></tbody></table></div></div>
+   <p class="small" id="rowCount">0 observations</p><div class="rank-details" style="margin-top:0"><button class="btn secondary" id="observationsToggle" onclick="toggleObservationsRows()" style="width:100%;text-align:left">Show remaining KPI observations</button><div id="observationPager" class="actions" style="display:none;justify-content:space-between;align-items:center;padding:10px 14px"></div></div>
   </div>
  </section>
 
@@ -191,8 +190,8 @@ th{background:#edf4fc;color:#38516f}
     <div class="field"><label for="guardrailSearch">Search Cell ID</label><input id="guardrailSearch" placeholder="Enter cell ID" oninput="renderGuardrailInvestigation()"></div>
    </div>
    <p class="small" id="guardrailInvestigationSummary">No guardrail failures to investigate.</p>
-   <div class="rank-preview"><div class="rank-preview-head">Top 5 adverse guardrail records · quick view</div><div class="table-wrap"><table><thead><tr><th>Level</th><th>Cell ID</th><th>KPI</th><th>Pre</th><th>Post</th><th>Raw change</th><th>Adverse movement</th><th>Severity</th></tr></thead><tbody id="guardrailTopRows"></tbody></table></div></div>
-   <details class="rank-details" id="guardrailAllDetails"><summary>Show all failed guardrail records</summary><div class="rank-details-content"><p class="small">All matching failures are retained and paginated below.</p><div class="table-wrap"><table><tbody id="guardrailInvestigationRows"></tbody></table></div><div id="guardrailInvestigationPager" class="actions" style="justify-content:space-between;align-items:center;margin-top:8px"></div></div></details>
+   <div class="rank-preview"><div class="rank-preview-head">Guardrail failures · top 5 shown initially</div><div class="table-wrap"><table><thead><tr><th>Level</th><th>Cell ID</th><th>KPI</th><th>Pre</th><th>Post</th><th>Raw change</th><th>Adverse movement</th><th>Severity</th></tr></thead><tbody id="guardrailTopRows"></tbody><tbody id="guardrailInvestigationRows" hidden></tbody></table></div></div>
+   <div class="rank-details" style="margin-top:0"><button class="btn secondary" id="guardrailToggle" onclick="toggleGuardrailRows()" style="width:100%;text-align:left">Show remaining failed guardrail records</button><div id="guardrailInvestigationPager" class="actions" style="display:none;justify-content:space-between;align-items:center;padding:10px 14px"></div></div>
    <p class="small">Severity classification: Minor = adverse movement above 0% and up to 2%; Moderate = above 2% and up to 5%; High = above 5% and up to 10%; Critical = above 10%. Baseline-zero records are not assigned a percentage severity. Always validate source data and engineering context before action.</p>
   </div>
   <div class="card" id="trialImpactInsights">
@@ -215,8 +214,8 @@ th{background:#edf4fc;color:#38516f}
    <h3 style="margin-top:20px">Guardrail failure concentration by KPI category</h3>
    <div class="table-wrap"><table><thead><tr><th>Category</th><th>Failed records</th><th>Unique affected cells</th><th>Average adverse movement</th><th>Maximum adverse movement</th></tr></thead><tbody id="insightCategoryRows"></tbody></table></div>
    <h3 style="margin-top:20px">Highest-priority cells for engineering review</h3>
-   <div class="rank-preview"><div class="rank-preview-head">Top 5 priority cells · quick view</div><div class="table-wrap"><table><thead><tr><th>Rank</th><th>Cell ID</th><th>Failed guardrail KPIs</th><th>Worst adverse movement</th><th>Cumulative adverse movement*</th><th>Suggested review focus</th></tr></thead><tbody id="insightPriorityTopRows"></tbody></table></div></div>
-   <details class="rank-details" id="insightPriorityDetails"><summary>Show all priority cells</summary><div class="rank-details-content"><div class="table-wrap"><table><tbody id="insightPriorityRows"></tbody></table></div></div></details>
+   <div class="rank-preview"><div class="rank-preview-head">Priority cells · top 5 shown initially</div><div class="table-wrap"><table><thead><tr><th>Rank</th><th>Cell ID</th><th>Failed guardrail KPIs</th><th>Worst adverse movement</th><th>Cumulative adverse movement*</th><th>Suggested review focus</th></tr></thead><tbody id="insightPriorityTopRows"></tbody><tbody id="insightPriorityRows" hidden></tbody></table></div></div>
+   <div class="rank-details" style="margin-top:0"><button class="btn secondary" id="insightPriorityToggle" onclick="togglePriorityRows()" style="width:100%;text-align:left">Show remaining priority cells</button></div>
    <p class="small">*Cumulative adverse movement is the sum of adverse percentage changes across failed guardrail KPI records for a cell. It is a triage score only; percentages across different KPIs are not physically additive and should not be interpreted as a measured network impact. “Consistently improved” means at least 80% of observed cells for that KPI were classified Improved under the configured threshold.</p>
   </div>
  </section>
@@ -306,9 +305,9 @@ function renderRows(){
  $('dataRows').innerHTML=visible.map(rowHtml).join('')||'<tr><td colspan="12">No additional observations beyond the top five.</td></tr>';
  $('rowCount').textContent=`${total.toLocaleString()} observations · preview shows 5; expandable list contains ${remaining.toLocaleString()} more`;
  renderPager('observationPager',observationPage,remainingPages,'changeObservationPage');
- const details=$('observationsDetails');
- if(details)details.querySelector('summary').textContent='Show remaining KPI observations ('+remaining.toLocaleString()+' more)';
+ const toggle=$('observationsToggle');if(toggle)toggle.textContent='Show remaining KPI observations ('+remaining.toLocaleString()+' more)';
 }
+function toggleObservationsRows(){const body=$('dataRows'),pager=$('observationPager'),button=$('observationsToggle');if(!body||!pager||!button)return;const opening=body.hidden;body.hidden=!opening;pager.style.display=opening?'flex':'none';button.textContent=opening?'Hide remaining KPI observations':'Show remaining KPI observations ('+Math.max(0,records.length-5).toLocaleString()+' more)';}
 function renderPager(id,page,pages,handler){
  const el=$(id);if(!el)return;
  el.innerHTML=`<span class="small">Page ${page+1} of ${pages}</span><div class="actions"><button class="btn secondary" ${page===0?'disabled':''} onclick="${handler}(-1)">Previous</button><button class="btn secondary" ${page>=pages-1?'disabled':''} onclick="${handler}(1)">Next</button></div>`;
@@ -446,8 +445,9 @@ function renderGuardrailInvestigation(){
  $('guardrailTopRows').innerHTML=rows.slice(0,5).map(rowHtml).join('')||'<tr><td colspan="8">No matching guardrail failures.</td></tr>';
  $('guardrailInvestigationRows').innerHTML=rows.slice(start,start+TABLE_PAGE_SIZE).map(rowHtml).join('')||'<tr><td colspan="8">No additional failed guardrail records beyond the top five.</td></tr>';
  renderPager('guardrailInvestigationPager',guardrailInvestigationPage,remainingPages,'changeGuardrailInvestigationPage');
- const details=$('guardrailAllDetails');if(details)details.querySelector('summary').textContent='Show remaining failed guardrail records ('+remaining.toLocaleString()+' more)';
+ const toggle=$('guardrailToggle');if(toggle)toggle.textContent='Show remaining failed guardrail records ('+remaining.toLocaleString()+' more)';
 }
+function toggleGuardrailRows(){const body=$('guardrailInvestigationRows'),pager=$('guardrailInvestigationPager'),button=$('guardrailToggle');if(!body||!pager||!button)return;const opening=body.hidden;body.hidden=!opening;pager.style.display=opening?'flex':'none';button.textContent=opening?'Hide remaining failed guardrail records':'Show remaining failed guardrail records';}
 function changeGuardrailInvestigationPage(delta){
  const total=guardrailInvestigationRows().filter(r=>{
   const k=val('guardrailKpiFilter'),sev=val('guardrailSeverityFilter'),q=val('guardrailSearch').trim().toLowerCase();
@@ -558,8 +558,9 @@ function renderTrialImpactInsights(){
  $('insightPriorityTopRows').innerHTML=d.priority.slice(0,5).map(priorityHtml).join('')||'<tr><td colspan="6">No affected cells available.</td></tr>';
  // The expanded table contains only the rows after the five-row preview, with original overall ranks.
  $('insightPriorityRows').innerHTML=d.priority.slice(5).map((g,i)=>priorityHtml(g,i+5)).join('')||'<tr><td colspan="6">No additional priority cells beyond the top five.</td></tr>';
- const priorityDetails=$('insightPriorityDetails');if(priorityDetails)priorityDetails.querySelector('summary').textContent='Show remaining priority cells ('+Math.max(0,d.priority.length-5).toLocaleString()+' more)';
+ const priorityToggle=$('insightPriorityToggle');if(priorityToggle)priorityToggle.textContent='Show remaining priority cells ('+Math.max(0,d.priority.length-5).toLocaleString()+' more)';
 }
+function togglePriorityRows(){const body=$('insightPriorityRows'),button=$('insightPriorityToggle');if(!body||!button)return;const opening=body.hidden;body.hidden=!opening;button.textContent=opening?'Hide remaining priority cells':'Show remaining priority cells';}
 function renderAcceptance(){
  const a=acceptanceEvaluation();
  const summary=a.outcome==='ACCEPTED'
