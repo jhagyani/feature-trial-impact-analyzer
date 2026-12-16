@@ -638,7 +638,6 @@ function validateKpiWorksheet(ws){
  if(headerErrors.length)return {valid:[],errors:headerErrors,network:0,cells:0};
  const get=(row,key)=>positions[key]===undefined?'':row[positions[key]]??'';
  const valid=[],errors=[],seen=new Set();
- const existing=new Set(records.map(observationKey));
  let network=0,cells=0,nonBlank=0;
  const maxRows=50000;
  for(let i=1;i<matrix.length;i++){
@@ -673,7 +672,6 @@ function validateKpiWorksheet(ws){
   if(level&&kpi){
    const key=observationKey({level,cell,kpi});
    if(seen.has(key))rowErrors.push('Duplicate observation within this worksheet');
-   else if(existing.has(key))rowErrors.push('Observation already exists in the current trial data');
    if(!rowErrors.length)seen.add(key);
   }
   if(rowErrors.length){if(errors.length<100)errors.push('Row '+line+': '+rowErrors.join('; '));continue;}
@@ -696,9 +694,24 @@ $('excelFile').addEventListener('change',async e=>{
    const more=result.errors.length>10?' (showing first 10 issues)':'';
    show('Import cancelled — no records were added. '+result.errors.length+' validation issue(s): '+detail+more,true);
   }else{
-   records.push(...result.valid);
+   // Replace matching observations in place; append only observations not already present.
+   // Existing IDs are retained so row-level identity remains stable.
+   const existingIndex=new Map();
+   records.forEach((r,i)=>{const key=observationKey(r);if(!existingIndex.has(key))existingIndex.set(key,i);});
+   let replaced=0,added=0;
+   result.valid.forEach(imported=>{
+    const key=observationKey(imported),index=existingIndex.get(key);
+    if(index!==undefined){
+     records[index]={...imported,id:records[index].id};
+     replaced++;
+    }else{
+     records.push(imported);
+     existingIndex.set(key,records.length-1);
+     added++;
+    }
+   });
    render();
-   show('Import successful: '+result.valid.length.toLocaleString()+' observations added ('+result.network.toLocaleString()+' Network, '+result.cells.toLocaleString()+' Cell). Existing records were preserved.');
+   show('Import successful: '+result.valid.length.toLocaleString()+' observations processed — '+replaced.toLocaleString()+' existing records replaced and '+added.toLocaleString()+' new records added ('+result.network.toLocaleString()+' Network, '+result.cells.toLocaleString()+' Cell).');
   }
  }catch(err){
   show('Could not read this file: '+(err?.message||'unknown error')+'. Please check the workbook and try again.',true);
