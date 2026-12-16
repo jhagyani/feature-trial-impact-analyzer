@@ -251,7 +251,7 @@ th{background:#edf4fc;color:#38516f}
   </div>
   <div class="two executive-chart-row">
    <div class="card"><h2>Network KPI performance</h2><p class="small">All Network Level KPIs. Bars show improvement or deterioration after accounting for each KPI's configured direction. Colours identify KPI categories; hover for Pre-trial and Post-trial values.</p><div class="chartbox" id="execNetworkKpiChartBox" style="height:340px"><canvas id="execNetworkKpiChart"></canvas></div><div id="execNetworkKpiLegend" class="category-legend"></div><div id="execNetworkKpiNote" class="small" style="margin-top:8px"></div></div>
-   <div class="card"><h2>14-day network KPI trend</h2><p class="small">Illustrative sample trend only. These daily values are demonstration data, not measurements imported from your trial. Actual daily network trends require daily KPI input.</p><div class="chartbox" style="height:340px"><canvas id="execTrendChart"></canvas></div></div>
+   <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 id="execTrendTitle" style="margin:0 0 7px">Select a KPI to view its 14-day trend</h2><p class="small" id="execTrendSubtitle" style="margin:0">Upload 14 daily Network Level measurements for each KPI using the Daily_Network_KPI worksheet.</p></div><div class="field" style="min-width:260px"><label for="execTrendKpi">Network KPI</label><select id="execTrendKpi" onchange="renderExecutiveTrendChart()"><option value="">No daily KPI data imported</option></select></div></div><div class="chartbox" style="height:380px;margin-top:14px"><canvas id="execTrendChart"></canvas></div></div>
   </div>
   <div class="card"><h2>Top KPI improvements</h2><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Level</th><th>Pre</th><th>Post</th><th>Change</th><th>Direction</th><th>Result</th></tr></thead><tbody id="execPositiveRows"></tbody></table></div></div>
   <div class="card"><h2>KPIs requiring attention</h2><div class="table-wrap"><table><thead><tr><th>KPI</th><th>Level</th><th>Pre</th><th>Post</th><th>Change</th><th>Direction</th><th>Result</th></tr></thead><tbody id="execNegativeRows"></tbody></table></div></div>
@@ -272,7 +272,7 @@ th{background:#edf4fc;color:#38516f}
  <div class="footer">4G/5G Feature Trial Impact Analyzer · Demonstration application · Validate all engineering conclusions against source data.</div>
 </div>
 <script>
-let records=[], charts={}, dailyTrendChart=null;
+let records=[], dailyNetworkData=[], charts={}, dailyTrendChart=null;
 const STORAGE_KEY='featureTrialImpactAnalyzer.workspace.v1';
 let stateReady=false,saveTimer=null;
 const PERSISTED_FIELDS=['trialName','featureName','technology','trialId','cellCount','preDays','postDays','threshold','targetPassPct','guardrailTolerance','minCellCoverage','requireTarget','observations'];
@@ -287,7 +287,7 @@ function saveWorkspace(immediate=false){
   try{
    const fields={};
    PERSISTED_FIELDS.forEach(id=>{const el=$(id);if(el)fields[id]=el.value;});
-   localStorage.setItem(STORAGE_KEY,JSON.stringify({version:1,savedAt:new Date().toISOString(),fields,records}));
+   localStorage.setItem(STORAGE_KEY,JSON.stringify({version:2,savedAt:new Date().toISOString(),fields,records,dailyNetworkData}));
    setStorageStatus('Saved in this browser · '+records.length.toLocaleString()+' KPI observations. This data is available on this browser and device.');
   }catch(err){
    setStorageStatus('Could not save this workspace in browser storage. Export your KPI data to Excel as a backup. '+(err?.name==='QuotaExceededError'?'Browser storage is full.':''),true);
@@ -300,9 +300,10 @@ function restoreWorkspace(){
   const raw=localStorage.getItem(STORAGE_KEY);
   if(!raw){stateReady=true;return false;}
   const saved=JSON.parse(raw);
-  if(saved?.version!==1||!saved.fields||!Array.isArray(saved.records))throw new Error('Saved workspace format is not recognized.');
+  if(![1,2].includes(saved?.version)||!saved.fields||!Array.isArray(saved.records))throw new Error('Saved workspace format is not recognized.');
   PERSISTED_FIELDS.forEach(id=>{const el=$(id);if(el&&Object.prototype.hasOwnProperty.call(saved.fields,id))el.value=saved.fields[id];});
   records=saved.records;
+  dailyNetworkData=Array.isArray(saved.dailyNetworkData)?saved.dailyNetworkData:[];
   stateReady=true;
   setStorageStatus('Restored from this browser · '+records.length.toLocaleString()+' KPI observations. Last saved '+(saved.savedAt?new Date(saved.savedAt).toLocaleString():'previously')+'.');
   return true;
@@ -669,10 +670,21 @@ function renderExecutiveNetworkKpiChart(rows){
 }
 function renderExecutiveTrendChart(){
  if(!window.Chart||!$('execTrendChart'))return;
- const key=val('trendKpi')==='DL User Throughput'?'throughput':val('trendKpi')==='RRC Setup Success Rate'?'rrc':'drop';
- const unit=key==='throughput'?'Mbps':'%';
- if(charts.execTrendChart)charts.execTrendChart.destroy();
- charts.execTrendChart=new Chart($('execTrendChart'),{type:'line',data:{labels:sampleDailyTrends.map(x=>x.day),datasets:[{label:val('trendKpi')+' ('+unit+')',data:sampleDailyTrends.map(x=>x[key]),borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.12)',fill:true,tension:.25,pointRadius:3,pointBackgroundColor:sampleDailyTrends.map(x=>x.period==='Pre-trial'?'#2563eb':'#ea5808'),segment:{borderColor:ctx=>ctx.p0DataIndex<6?'#2563eb':'#ea5808'}}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{position:'bottom'}},scales:{y:{title:{display:true,text:unit},beginAtZero:false},x:{grid:{display:false}}}}});
+ const select=$('execTrendKpi'),available=[...new Set(dailyNetworkData.map(r=>r.kpi))].sort((a,b)=>a.localeCompare(b)),previous=select.value;
+ select.innerHTML=available.length?available.map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join(''):'<option value="">No daily KPI data imported</option>';
+ if(available.includes(previous))select.value=previous;else if(available.length)select.value=available[0];
+ const kpi=select.value,rows=dailyNetworkData.filter(r=>r.kpi===kpi).sort((x,y)=>x.day-y.day);
+ if(charts.execTrendChart){charts.execTrendChart.destroy();delete charts.execTrendChart;}
+ if(!kpi||rows.length!==14){
+  $('execTrendTitle').textContent='No 14-day network KPI data available';
+  $('execTrendSubtitle').textContent='Add 14 actual daily measurements for each Network Level KPI in the Daily_Network_KPI worksheet. No sample values are displayed in this report.';
+  const canvas=$('execTrendChart');canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);return;
+ }
+ const meta=rows[0],labels=rows.map(r=>r.dayLabel||('Day '+r.day)),values=rows.map(r=>r.value);
+ $('execTrendTitle').textContent=kpi+' – 14-Day Trend';
+ $('execTrendSubtitle').textContent='Actual daily Network Level measurements · '+meta.unit+' · Days 1–7 Pre-trial, Days 8–14 Post-trial.';
+ const markerPlugin={id:'dailyTrialBoundary',afterDraw(chart){const x=chart.scales.x;if(!x)return;const px=x.getPixelForValue(6.5),ctx=chart.ctx;ctx.save();ctx.setLineDash([6,5]);ctx.strokeStyle='#d97706';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px,chart.chartArea.top);ctx.lineTo(px,chart.chartArea.bottom);ctx.stroke();ctx.fillStyle='#92400e';ctx.font='11px Arial';ctx.textAlign='center';ctx.fillText('Feature activated',px,chart.chartArea.top+13);ctx.restore();}};
+ charts.execTrendChart=new Chart($('execTrendChart'),{type:'line',data:{labels,datasets:[{label:kpi+' ('+meta.unit+')',data:values,borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.12)',fill:true,tension:.25,pointRadius:4,pointBackgroundColor:rows.map(r=>r.day<=7?'#2563eb':'#ea580c'),pointBorderColor:rows.map(r=>r.day<=7?'#1d4ed8':'#c2410c'),pointBorderWidth:2,segment:{borderColor:ctx=>ctx.p0DataIndex<6?'#2563eb':'#ea580c'}}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>' '+fmt(c.parsed.y)+' '+meta.unit,afterLabel:c=>'Period: '+rows[c.dataIndex].period}}},scales:{y:{title:{display:true,text:meta.unit},beginAtZero:false},x:{grid:{display:false},ticks:{autoSkip:false,maxRotation:35,minRotation:0}}}},plugins:[markerPlugin]});
 }
 function renderExecutiveSummary(){
  const d=executiveSummaryData(),decision=acceptanceEvaluation();
@@ -752,9 +764,39 @@ function loadSample(){records=[
 {level:'Cell',cell:'CELL_002',category:'Retainability',kpi:'Call Drop Rate',unit:'%',direction:'lower',pre:.7,post:.8,threshold:null},
 {level:'Cell',cell:'CELL_003',category:'Retainability',kpi:'Call Drop Rate',unit:'%',direction:'lower',pre:.8,post:.6,threshold:null}
 ];$('trialName').value='5G Feature Performance Trial';$('featureName').value='DL Performance Enhancement';$('technology').value='NR';$('cellCount').value=3;render();document.querySelector('[data-tab="data"]').click();}
-function templateRows(){return [['Level','Cell_ID','Category','KPI_Name','Unit','Direction','Pre_Value','Post_Value','Threshold_Pct','Trial_Role'],['Network','','Throughput','DL User Throughput','Mbps','Higher',45,52,''],['Cell','CELL_001','Throughput','DL User Throughput','Mbps','Higher',40,47,''],['Cell','CELL_002','Throughput','DL User Throughput','Mbps','Higher',50,56,'']]}
-function downloadTemplate(){if(!window.XLSX){alert('Excel library is not available. Check your internet connection.');return}let ws=XLSX.utils.aoa_to_sheet(templateRows());let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'KPI_Data');XLSX.writeFile(wb,'Feature_Trial_KPI_Template.xlsx')}
-function exportExcel(){if(!window.XLSX){alert('Excel library is not available.');return}let rows=records.map(r=>({Level:r.level,Cell_ID:r.cell,Category:r.category,KPI_Name:r.kpi,Unit:r.unit,Direction:r.direction==='higher'?'Higher':'Lower',Pre_Value:r.pre,Post_Value:r.post,Threshold_Pct:r.threshold??'',Trial_Role:r.role||'Monitor'}));let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'KPI_Data');XLSX.writeFile(wb,'Feature_Trial_Results.xlsx')}
+function templateRows(){return [['Level','Cell_ID','Category','KPI_Name','Unit','Direction','Pre_Value','Post_Value','Threshold_Pct','Trial_Role'],['Network','','Throughput','DL User Throughput','Mbps','Higher',45,52,'','Target'],['Cell','CELL_001','Throughput','DL User Throughput','Mbps','Higher',40,47,'','Monitor'],['Cell','CELL_002','Throughput','DL User Throughput','Mbps','Higher',50,56,'','Monitor']]}
+function dailyTemplateRows(){return [['KPI_Name','Category','Unit','Direction','Day_Number','Day_Label','Value']]}
+function downloadTemplate(){
+ if(!window.XLSX){alert('Excel library is not available. Check your internet connection.');return}
+ const wb=XLSX.utils.book_new();
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(templateRows()),'KPI_Data');
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(dailyTemplateRows()),'Daily_Network_KPI');
+ const instructions=XLSX.utils.aoa_to_sheet([
+  ['4G/5G Feature Trial Impact Analyzer – Excel Template Instructions'],
+  ['Sheet','Purpose','Instructions'],
+  ['KPI_Data','Pre/post KPI observations','Keep this sheet format. Add Network and Cell records as required. Network KPI_Name must be unique for each Network KPI.'],
+  ['Daily_Network_KPI','Actual daily Network Level measurements','Enter exactly 14 rows for every Network KPI you want to chart.'],
+  ['KPI_Name','Must match KPI_Data exactly','The KPI must exist in KPI_Data with Level = Network.'],
+  ['Category / Unit / Direction','Must match KPI_Data','Use the same Category, Unit and Direction as the matching Network KPI row.'],
+  ['Day_Number','Required integer 1 to 14','Enter each day once for each KPI. Days 1–7 are Pre-trial; Days 8–14 are Post-trial.'],
+  ['Day_Label','Optional chart label','Use a date or label such as 01-Dec / Mon. If blank, the chart shows Day 1 to Day 14.'],
+  ['Value','Required numeric measurement','Enter the actual daily network KPI value in the same unit as KPI_Data. Do not enter cell-level values or synthetic/demo values.'],
+  ['Import behaviour','Atomic validation','If either worksheet contains validation errors, no KPI or daily data from that workbook is imported. Existing records are retained.'],
+  ['Important','No daily data is fabricated','The Executive Summary trend chart displays only imported daily measurements.']
+ ]);
+ XLSX.utils.book_append_sheet(wb,instructions,'Instructions');
+ XLSX.writeFile(wb,'Feature_Trial_KPI_Template.xlsx');
+}
+function exportExcel(){
+ if(!window.XLSX){alert('Excel library is not available.');return}
+ const rows=records.map(r=>({Level:r.level,Cell_ID:r.cell,Category:r.category,KPI_Name:r.kpi,Unit:r.unit,Direction:r.direction==='higher'?'Higher':'Lower',Pre_Value:r.pre,Post_Value:r.post,Threshold_Pct:r.threshold??'',Trial_Role:r.role||'Monitor'}));
+ const dailyRows=dailyNetworkData.map(r=>({KPI_Name:r.kpi,Category:r.category,Unit:r.unit,Direction:r.direction==='higher'?'Higher':'Lower',Day_Number:r.day,Day_Label:r.dayLabel||'',Value:r.value}));
+ const wb=XLSX.utils.book_new();
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'KPI_Data');
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(dailyRows.length?dailyRows:[{KPI_Name:'',Category:'',Unit:'',Direction:'',Day_Number:'',Day_Label:'',Value:''}]),'Daily_Network_KPI');
+ XLSX.writeFile(wb,'Feature_Trial_Results.xlsx');
+}
+function normalizeHeader(value){return String(value??'').trim().toLowerCase().replace(/[\\s_-]+/g,'');}
 function normalizeHeader(value){return String(value??'').trim().toLowerCase().replace(/[\s_-]+/g,'');}
 function normalizeDirection(value){
  const v=String(value??'').trim().toLowerCase().replace(/\s+/g,' ');
@@ -772,6 +814,38 @@ function normalizeRole(value){
 }
 function observationKey(r){
  return [r.level,String(r.cell||'').trim().toUpperCase(),String(r.kpi||'').trim().toLowerCase()].join('|');
+}
+function validateDailyNetworkWorksheet(ws,networkRows){
+ const matrix=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true,blankrows:false});
+ if(!matrix.length)return {valid:[],errors:[],total:0};
+ const header=matrix[0].map(normalizeHeader),positions={};
+ header.forEach((h,i)=>{if(h){if(positions[h]!==undefined)positions[h]=-1;else positions[h]=i;}});
+ const required=['kpiname','category','unit','direction','daynumber','value'],missing=required.filter(k=>positions[k]===undefined),duplicates=Object.keys(positions).filter(k=>positions[k]===-1);
+ if(missing.length||duplicates.length)return {valid:[],errors:[...(missing.length?['Daily_Network_KPI missing column(s): '+missing.join(', ')]:[]),...(duplicates.length?['Daily_Network_KPI duplicate column(s): '+duplicates.join(', ')]:[])],total:0};
+ const get=(row,key)=>positions[key]===undefined?'':row[positions[key]]??'';
+ const networkMap=new Map(networkRows.filter(r=>r.level==='Network').map(r=>[r.kpi.trim().toLowerCase(),r]));
+ const valid=[],errors=[],seen=new Set(),groups=new Map();let nonBlank=0;
+ for(let i=1;i<matrix.length;i++){
+  const row=matrix[i];if(!row.some(v=>String(v??'').trim()!==''))continue;nonBlank++;
+  const line=i+1,kpi=String(get(row,'kpiname')).trim(),category=String(get(row,'category')).trim()||'Other',unit=String(get(row,'unit')).trim(),direction=normalizeDirection(get(row,'direction'));
+  const day=Number(get(row,'daynumber')),rawValue=get(row,'value'),value=String(rawValue).trim()===''?NaN:Number(rawValue),dayLabel=String(get(row,'daylabel')).trim(),rowErrors=[];
+  const base=networkMap.get(kpi.toLowerCase());
+  if(!kpi)rowErrors.push('KPI_Name is required');
+  if(!base)rowErrors.push('KPI must match a Network Level KPI_Name in KPI_Data');
+  if(base&&category!==base.category)rowErrors.push('Category must match KPI_Data');
+  if(base&&unit!==base.unit)rowErrors.push('Unit must match KPI_Data');
+  if(!direction)rowErrors.push('Direction must be Higher or Lower');
+  if(base&&direction!==base.direction)rowErrors.push('Direction must match KPI_Data');
+  if(!Number.isInteger(day)||day<1||day>14)rowErrors.push('Day_Number must be an integer from 1 to 14');
+  if(!Number.isFinite(value))rowErrors.push('Value must be a valid number');
+  const key=kpi.toLowerCase()+'|'+day;
+  if(kpi&&Number.isInteger(day)&&day>=1&&day<=14&&seen.has(key))rowErrors.push('Duplicate day for this KPI');
+  if(rowErrors.length){if(errors.length<100)errors.push('Daily_Network_KPI row '+line+': '+rowErrors.join('; '));continue;}
+  seen.add(key);groups.set(kpi.toLowerCase(),(groups.get(kpi.toLowerCase())||0)+1);
+  valid.push({kpi,category,unit,direction,day,dayLabel,period:day<=7?'Pre-trial':'Post-trial',value});
+ }
+ groups.forEach((count,kpi)=>{if(count!==14)errors.push('KPI "'+kpi+'" has '+count+' daily rows; exactly 14 rows (Day 1–14) are required.');});
+ return {valid,errors,total:nonBlank};
 }
 function validateKpiWorksheet(ws){
  const matrix=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true,blankrows:false});
@@ -836,35 +910,23 @@ $('excelFile').addEventListener('change',async e=>{
  if(!window.XLSX){show('Excel library not loaded. Check your internet connection and reload the page.',true);e.target.value='';return;}
  try{
   const data=await file.arrayBuffer(),wb=XLSX.read(data,{type:'array',cellDates:false});
-  if(!wb.SheetNames.length)throw new Error('No worksheet found in the selected file.');
-  const result=validateKpiWorksheet(wb.Sheets[wb.SheetNames[0]]);
-  if(result.errors.length){
-   const detail=result.errors.slice(0,10).join(' | ');
-   const more=result.errors.length>10?' (showing first 10 issues)':'';
-   show('Import cancelled — no records were added. '+result.errors.length+' validation issue(s): '+detail+more,true);
-  }else{
-   // Replace matching observations in place; append only observations not already present.
-   // Existing IDs are retained so row-level identity remains stable.
-   const existingIndex=new Map();
-   records.forEach((r,i)=>{const key=observationKey(r);if(!existingIndex.has(key))existingIndex.set(key,i);});
-   let replaced=0,added=0;
-   result.valid.forEach(imported=>{
-    const key=observationKey(imported),index=existingIndex.get(key);
-    if(index!==undefined){
-     records[index]={...imported,id:records[index].id};
-     replaced++;
-    }else{
-     records.push(imported);
-     existingIndex.set(key,records.length-1);
-     added++;
-    }
-   });
-   render();
-   show('Import successful: '+result.valid.length.toLocaleString()+' observations processed — '+replaced.toLocaleString()+' existing records replaced and '+added.toLocaleString()+' new records added ('+result.network.toLocaleString()+' Network, '+result.cells.toLocaleString()+' Cell).');
+  if(!wb.SheetNames.includes('KPI_Data'))throw new Error('The workbook must contain a KPI_Data worksheet.');
+  const result=validateKpiWorksheet(wb.Sheets.KPI_Data);
+  if(result.errors.length){const detail=result.errors.slice(0,10).join(' | ');show('Import cancelled — no records were changed. '+result.errors.length+' KPI validation issue(s): '+detail+(result.errors.length>10?' (showing first 10 issues)':''),true);}
+  else{
+   const dailySheet=wb.Sheets.Daily_Network_KPI,dailyResult=dailySheet?validateDailyNetworkWorksheet(dailySheet,result.valid):{valid:[],errors:[],total:0};
+   if(dailyResult.errors.length){const detail=dailyResult.errors.slice(0,10).join(' | ');show('Import cancelled — no records were changed. '+dailyResult.errors.length+' daily-data validation issue(s): '+detail+(dailyResult.errors.length>10?' (showing first 10 issues)':''),true);}
+   else{
+    const existingIndex=new Map();records.forEach((r,i)=>{const key=observationKey(r);if(!existingIndex.has(key))existingIndex.set(key,i);});
+    let replaced=0,added=0;
+    result.valid.forEach(imported=>{const key=observationKey(imported),index=existingIndex.get(key);if(index!==undefined){records[index]={...imported,id:records[index].id};replaced++;}else{records.push(imported);existingIndex.set(key,records.length-1);added++;}});
+    if(dailySheet&&dailyResult.total){const importedKpis=new Set(dailyResult.valid.map(r=>r.kpi.toLowerCase()));dailyNetworkData=dailyNetworkData.filter(r=>!importedKpis.has(r.kpi.toLowerCase())).concat(dailyResult.valid);}
+    render();renderExecutiveSummary();saveWorkspace(true);
+    show('Import successful: '+result.valid.length.toLocaleString()+' KPI observations ('+replaced.toLocaleString()+' replaced, '+added.toLocaleString()+' added) and '+dailyResult.valid.length.toLocaleString()+' daily Network KPI values across '+new Set(dailyResult.valid.map(r=>r.kpi)).size.toLocaleString()+' KPI(s).');
+   }
   }
- }catch(err){
-  show('Could not read this file: '+(err?.message||'unknown error')+'. Please check the workbook and try again.',true);
- }finally{e.target.value='';}
+ }catch(err){show('Could not read this file: '+(err?.message||'unknown error')+'. Please check the workbook and try again.',true);}
+ finally{e.target.value='';}
 });
 function csvEscape(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
 function downloadCSV(){let header=['Level','Cell_ID','Category','KPI_Name','Unit','Direction','Pre_Value','Post_Value','Change_Pct','Status'];let rows=records.map(r=>{let c=calc(r);return [r.level,r.cell,r.category,r.kpi,r.unit,r.direction,r.pre,r.post,c.change,c.status]});let csv=[header,...rows].map(row=>row.map(csvEscape).join(',')).join('\n');downloadBlob('\ufeff'+csv,'Feature_Trial_Results.csv','text/csv')}
