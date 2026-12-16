@@ -190,8 +190,8 @@ th{background:#edf4fc;color:#38516f}
     <div class="field"><label for="guardrailSearch">Search Cell ID</label><input id="guardrailSearch" placeholder="Enter cell ID" oninput="renderGuardrailInvestigation()"></div>
    </div>
    <p class="small" id="guardrailInvestigationSummary">No guardrail failures to investigate.</p>
-   <div class="table-wrap"><table><thead><tr><th>Level</th><th>Cell ID</th><th>KPI</th><th>Pre</th><th>Post</th><th>Raw change</th><th>Adverse movement</th><th>Severity</th></tr></thead><tbody id="guardrailInvestigationRows"></tbody></table></div>
-   <div id="guardrailInvestigationPager" class="actions" style="justify-content:space-between;align-items:center;margin-top:8px"></div>
+   <div class="rank-preview"><div class="rank-preview-head">Top 5 adverse guardrail records · quick view</div><div class="table-wrap"><table><thead><tr><th>Level</th><th>Cell ID</th><th>KPI</th><th>Pre</th><th>Post</th><th>Raw change</th><th>Adverse movement</th><th>Severity</th></tr></thead><tbody id="guardrailTopRows"></tbody></table></div></div>
+   <details class="rank-details" id="guardrailAllDetails"><summary>Show all failed guardrail records</summary><div class="rank-details-content"><p class="small">All matching failures are retained and paginated below.</p><div class="table-wrap"><table><thead><tr><th>Level</th><th>Cell ID</th><th>KPI</th><th>Pre</th><th>Post</th><th>Raw change</th><th>Adverse movement</th><th>Severity</th></tr></thead><tbody id="guardrailInvestigationRows"></tbody></table></div><div id="guardrailInvestigationPager" class="actions" style="justify-content:space-between;align-items:center;margin-top:8px"></div></div></details>
    <p class="small">Severity classification: Minor = adverse movement above 0% and up to 2%; Moderate = above 2% and up to 5%; High = above 5% and up to 10%; Critical = above 10%. Baseline-zero records are not assigned a percentage severity. Always validate source data and engineering context before action.</p>
   </div>
   <div class="card" id="trialImpactInsights">
@@ -214,7 +214,8 @@ th{background:#edf4fc;color:#38516f}
    <h3 style="margin-top:20px">Guardrail failure concentration by KPI category</h3>
    <div class="table-wrap"><table><thead><tr><th>Category</th><th>Failed records</th><th>Unique affected cells</th><th>Average adverse movement</th><th>Maximum adverse movement</th></tr></thead><tbody id="insightCategoryRows"></tbody></table></div>
    <h3 style="margin-top:20px">Highest-priority cells for engineering review</h3>
-   <div class="table-wrap"><table><thead><tr><th>Rank</th><th>Cell ID</th><th>Failed guardrail KPIs</th><th>Worst adverse movement</th><th>Cumulative adverse movement*</th><th>Suggested review focus</th></tr></thead><tbody id="insightPriorityRows"></tbody></table></div>
+   <div class="rank-preview"><div class="rank-preview-head">Top 5 priority cells · quick view</div><div class="table-wrap"><table><thead><tr><th>Rank</th><th>Cell ID</th><th>Failed guardrail KPIs</th><th>Worst adverse movement</th><th>Cumulative adverse movement*</th><th>Suggested review focus</th></tr></thead><tbody id="insightPriorityTopRows"></tbody></table></div></div>
+   <details class="rank-details" id="insightPriorityDetails"><summary>Show all priority cells</summary><div class="rank-details-content"><div class="table-wrap"><table><thead><tr><th>Rank</th><th>Cell ID</th><th>Failed guardrail KPIs</th><th>Worst adverse movement</th><th>Cumulative adverse movement*</th><th>Suggested review focus</th></tr></thead><tbody id="insightPriorityRows"></tbody></table></div></div></details>
    <p class="small">*Cumulative adverse movement is the sum of adverse percentage changes across failed guardrail KPI records for a cell. It is a triage score only; percentages across different KPIs are not physically additive and should not be interpreted as a measured network impact. “Consistently improved” means at least 80% of observed cells for that KPI were classified Improved under the configured threshold.</p>
   </div>
  </section>
@@ -430,8 +431,11 @@ function renderGuardrailInvestigation(){
  guardrailInvestigationPage=Math.min(guardrailInvestigationPage,pages-1);
  const start=guardrailInvestigationPage*TABLE_PAGE_SIZE;
  $('guardrailInvestigationSummary').textContent=rows.length.toLocaleString()+' matching failures · '+all.length.toLocaleString()+' total failed guardrail records. Sorted by largest adverse movement first.';
- $('guardrailInvestigationRows').innerHTML=rows.slice(start,start+TABLE_PAGE_SIZE).map(r=>'<tr><td>'+esc(r.level)+'</td><td>'+esc(r.cell||'—')+'</td><td>'+esc(r.kpi)+'</td><td>'+fmt(r.pre)+' '+esc(r.unit)+'</td><td>'+fmt(r.post)+' '+esc(r.unit)+'</td><td>'+fmt(r.change)+'%</td><td>'+fmt(r.adverse)+'%</td><td>'+severityPill(r.severity)+'</td></tr>').join('')||'<tr><td colspan="8">No matching guardrail failures.</td></tr>';
+ const rowHtml=r=>'<tr><td>'+esc(r.level)+'</td><td>'+esc(r.cell||'—')+'</td><td>'+esc(r.kpi)+'</td><td>'+fmt(r.pre)+' '+esc(r.unit)+'</td><td>'+fmt(r.post)+' '+esc(r.unit)+'</td><td>'+fmt(r.change)+'%</td><td>'+fmt(r.adverse)+'%</td><td>'+severityPill(r.severity)+'</td></tr>';
+ $('guardrailTopRows').innerHTML=rows.slice(0,5).map(rowHtml).join('')||'<tr><td colspan="8">No matching guardrail failures.</td></tr>';
+ $('guardrailInvestigationRows').innerHTML=rows.slice(start,start+TABLE_PAGE_SIZE).map(rowHtml).join('')||'<tr><td colspan="8">No matching guardrail failures.</td></tr>';
  renderPager('guardrailInvestigationPager',guardrailInvestigationPage,pages,'changeGuardrailInvestigationPage');
+ const details=$('guardrailAllDetails');if(details)details.querySelector('summary').textContent='Show all failed guardrail records ('+rows.length.toLocaleString()+' matching)';
 }
 function changeGuardrailInvestigationPage(delta){
  const total=guardrailInvestigationRows().filter(r=>{
@@ -536,10 +540,13 @@ function renderTrialImpactInsights(){
  $('insightKpiRows').innerHTML=d.kpis.map(g=>'<tr><td>'+esc(g.kpi)+'</td><td>'+g.total.toLocaleString()+'</td><td>'+g.improved.toLocaleString()+'</td><td>'+g.deteriorated.toLocaleString()+'</td><td>'+g.other.toLocaleString()+'</td><td>'+g.share.toFixed(1)+'%</td><td>'+severityPill(g.consistent?'Consistent improvement':g.deteriorated>g.improved?'Mixed / adverse':'Not consistent')+'</td></tr>').join('')||'<tr><td colspan="7">No cell-level KPI records available.</td></tr>';
  $('insightMultiCellRows').innerHTML=d.multi.slice(0,20).map(g=>'<tr><td>'+esc(g.cell)+'</td><td>'+g.kpiCount+'</td><td>'+esc(g.categoryNames.join(', '))+'</td><td>'+g.maxAdverse.toFixed(2)+'%</td><td>'+g.cumulativeAdverse.toFixed(2)+'%</td></tr>').join('')||'<tr><td colspan="5">No cells have multiple failed guardrail KPIs.</td></tr>';
  $('insightCategoryRows').innerHTML=d.categories.map(g=>'<tr><td>'+esc(g.category)+'</td><td>'+g.failures.toLocaleString()+'</td><td>'+g.uniqueCells.toLocaleString()+'</td><td>'+g.average.toFixed(2)+'%</td><td>'+g.max.toFixed(2)+'%</td></tr>').join('')||'<tr><td colspan="5">No guardrail failures available.</td></tr>';
- $('insightPriorityRows').innerHTML=d.priority.slice(0,20).map((g,i)=>{
-  const focus=g.records.sort((a,b)=>b.adverse-a.adverse).slice(0,2).map(r=>r.kpi+' ('+r.adverse.toFixed(1)+'%)').join('; ');
+ const priorityHtml=(g,i)=>{
+  const focus=g.records.slice().sort((a,b)=>b.adverse-a.adverse).slice(0,2).map(r=>r.kpi+' ('+r.adverse.toFixed(1)+'%)').join('; ');
   return '<tr><td>'+(i+1)+'</td><td>'+esc(g.cell)+'</td><td>'+g.kpiCount+'</td><td>'+g.maxAdverse.toFixed(2)+'%</td><td>'+g.cumulativeAdverse.toFixed(2)+'%</td><td>'+esc(focus)+'</td></tr>';
- }).join('')||'<tr><td colspan="6">No affected cells available.</td></tr>';
+ };
+ $('insightPriorityTopRows').innerHTML=d.priority.slice(0,5).map(priorityHtml).join('')||'<tr><td colspan="6">No affected cells available.</td></tr>';
+ $('insightPriorityRows').innerHTML=d.priority.map(priorityHtml).join('')||'<tr><td colspan="6">No affected cells available.</td></tr>';
+ const priorityDetails=$('insightPriorityDetails');if(priorityDetails)priorityDetails.querySelector('summary').textContent='Show all priority cells ('+d.priority.length.toLocaleString()+' cells)';
 }
 function renderAcceptance(){
  const a=acceptanceEvaluation();
