@@ -58,11 +58,40 @@ th{background:#edf4fc;color:#38516f}
 .rank-details-content{padding:12px}
 @media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.kpis{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
 @media(max-width:520px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.card{padding:15px}.wrap{padding:0 11px 35px}}
+
+/* Dark engineering workspace theme */
+:root{color-scheme:dark;--bg:#080d16;--ink:#e5edf7;--line:#29384c;--navy:#101a30;--navy2:#123e59;--blue:#2563eb}
+body{background:radial-gradient(circle at 8% 0%,rgba(14,116,144,.18),transparent 30%),radial-gradient(circle at 92% 8%,rgba(91,33,182,.16),transparent 28%),#080d16!important;color:#e5edf7}
+header{background:linear-gradient(118deg,#050914 0%,#102b4d 58%,#075766 100%)}
+.tabs{background:rgba(15,23,42,.88);border-color:#29384c}
+.tab{background:#172235;color:#cbd5e1;border-color:#334155}
+.tab.active{background:linear-gradient(110deg,#2563eb,#087e91);color:#fff;border-color:#3185d7}
+#storageStatus,.small,.caption,.footer{color:#9aabc0}
+.card{background:linear-gradient(145deg,#121c2b 0%,#101827 100%);border-color:#2b3b50;box-shadow:0 9px 28px rgba(0,0,0,.24);color:#e5edf7}
+.card h2,.card h3{color:#f1f5f9}
+.metric{background:linear-gradient(145deg,#172438,#142033);border-color:#33465f;color:#f1f5f9}
+.metric .label,.metric .sub{color:#a8b8cc}
+.rank-preview,.rank-details{background:#101a29;border-color:#304158}
+.rank-preview-head,.rank-details summary,th{background:linear-gradient(90deg,#1b2c43,#173344);color:#dbeafe}
+td{color:#d8e2ef;border-color:#2a394d}
+tr:nth-child(even) td{background:rgba(30,45,65,.34)}
+input,select,textarea{background:#0d1726!important;color:#e5edf7!important;border-color:#3a4c63!important}
+input::placeholder,textarea::placeholder{color:#8293aa}
+label{color:#b8c7d9}
+.notice{background:linear-gradient(100deg,#142b43,#12313a);color:#dceafe;border-color:#31516d}
+.notice.warn{background:#382b17;color:#fce7b2;border-color:#a16207}
+.notice.success{background:#12352d;color:#bbf7d0;border-color:#15803d}
+.btn.secondary{background:#1c3150;color:#bfdbfe;border-color:#36577f}
+.btn.danger{background:#4b2029;color:#fecdd3}
+button:disabled{opacity:.45}
+hr,.divider{border-color:#2b3b50}
+a{color:#7dd3fc}
+.badge,.pill{filter:saturate(.9)}
 </style>
 </head>
 <body>
 <header>
- <div class="brand">Telecom Engineering × Intelligent Analytics · Version 1.4</div>
+ <div class="brand">Telecom Engineering × Intelligent Analytics</div>
  <h1>4G/5G Feature Trial Impact Analyzer</h1>
  <p>Compare pre-trial and post-trial network performance, assess KPI movement and prepare an evidence-based trial summary.</p>
 </header>
