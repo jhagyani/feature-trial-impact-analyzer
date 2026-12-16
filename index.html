@@ -46,6 +46,7 @@ header h1{margin:9px 0 7px;font-size:clamp(24px,4vw,36px)}header p{margin:0;colo
   <button class="tab" data-tab="dashboard">03 · Analysis</button>
   <button class="tab" data-tab="report">04 · AI & Reports</button>
  </div>
+ <div id="storageStatus" class="small" role="status" aria-live="polite" style="margin:-7px 0 14px">Your trial workspace is stored in this browser after changes are saved.</div>
 
  <section id="setup" class="panel active">
   <div class="card">
@@ -161,6 +162,45 @@ header h1{margin:9px 0 7px;font-size:clamp(24px,4vw,36px)}header p{margin:0;colo
 </div>
 <script>
 let records=[], charts={}, dailyTrendChart=null;
+const STORAGE_KEY='featureTrialImpactAnalyzer.workspace.v1';
+let stateReady=false,saveTimer=null;
+const PERSISTED_FIELDS=['trialName','featureName','technology','trialId','cellCount','preDays','postDays','threshold','targetPassPct','guardrailTolerance','minCellCoverage','requireTarget','observations'];
+function setStorageStatus(message,isError=false){
+ const el=$('storageStatus');
+ if(el){el.textContent=message;el.style.color=isError?'#b91c1c':'#64748b';}
+}
+function saveWorkspace(immediate=false){
+ if(!stateReady)return;
+ clearTimeout(saveTimer);
+ const write=()=>{
+  try{
+   const fields={};
+   PERSISTED_FIELDS.forEach(id=>{const el=$(id);if(el)fields[id]=el.value;});
+   localStorage.setItem(STORAGE_KEY,JSON.stringify({version:1,savedAt:new Date().toISOString(),fields,records}));
+   setStorageStatus('Saved in this browser · '+records.length.toLocaleString()+' KPI observations. This data is available on this browser and device.');
+  }catch(err){
+   setStorageStatus('Could not save this workspace in browser storage. Export your KPI data to Excel as a backup. '+(err?.name==='QuotaExceededError'?'Browser storage is full.':''),true);
+  }
+ };
+ if(immediate)write();else saveTimer=setTimeout(write,650);
+}
+function restoreWorkspace(){
+ try{
+  const raw=localStorage.getItem(STORAGE_KEY);
+  if(!raw){stateReady=true;return false;}
+  const saved=JSON.parse(raw);
+  if(saved?.version!==1||!saved.fields||!Array.isArray(saved.records))throw new Error('Saved workspace format is not recognized.');
+  PERSISTED_FIELDS.forEach(id=>{const el=$(id);if(el&&Object.prototype.hasOwnProperty.call(saved.fields,id))el.value=saved.fields[id];});
+  records=saved.records;
+  stateReady=true;
+  setStorageStatus('Restored from this browser · '+records.length.toLocaleString()+' KPI observations. Last saved '+(saved.savedAt?new Date(saved.savedAt).toLocaleString():'previously')+'.');
+  return true;
+ }catch(err){
+  stateReady=true;
+  setStorageStatus('A saved workspace could not be restored. Existing browser data was not overwritten. '+err.message,true);
+  return false;
+ }
+}
 const TABLE_PAGE_SIZE=100;
 let observationPage=0,cellRankingPage=0,cellRankingCache=null;
 const sampleDailyTrends=[
@@ -170,7 +210,7 @@ const sampleDailyTrends=[
 const $=id=>document.getElementById(id);
 function val(id){return $(id).value}
 function setup(){return {trialName:val('trialName'),featureName:val('featureName'),technology:val('technology'),trialId:val('trialId'),cellCount:Number(val('cellCount'))||0,preDays:Number(val('preDays'))||0,postDays:Number(val('postDays'))||0,threshold:Number(val('threshold'))||0}}
-function saveSetup(){ $('dashTitle').textContent=`${val('trialName')} · ${val('featureName')} · ${val('technology')}`; alert('Trial details saved for this session.');}
+function saveSetup(){ $('dashTitle').textContent=`${val('trialName')} · ${val('featureName')} · ${val('technology')}`; saveWorkspace(true); alert('Trial details and acceptance criteria saved in this browser.');}
 function calc(r){let change=null;if(r.pre!==0)change=((r.post-r.pre)/Math.abs(r.pre))*100;let directional=r.direction==='higher'?change:(change===null?null:-change);let t=r.threshold??(Number(val('threshold'))||0);let status='Unchanged';if(change===null)return {change,directional,status:'Baseline zero'};if(directional>=t && directional>0)status='Improved';else if(directional<0)status='Deteriorated';return {change,directional,status};}
 function fmt(n){return n===null||!Number.isFinite(n)?'N/A':Number(n).toFixed(2)}
 function statusPill(s){let c=s==='Improved'?'improved':s==='Deteriorated'?'declined':'unchanged';return `<span class="pill ${c}">${s}</span>`}
@@ -308,7 +348,7 @@ function renderTrendChart(){
 }
 function renderDashboard(){let net=aggregateNetwork(),cell=aggregateCell(),all=[...net,...cell.map(x=>({status:x.status}))];$('mTotal').textContent=records.length;$('mImproved').textContent=all.filter(x=>x.status==='Improved').length;$('mDeclined').textContent=all.filter(x=>x.status==='Deteriorated').length;$('mOther').textContent=all.filter(x=>!['Improved','Deteriorated'].includes(x.status)).length;renderTable('networkRows',net);renderTable('cellRows',cell,true);makeChart('networkChart',net.map(x=>x.kpi),net.map(x=>x.pre),net.map(x=>x.post));makeChart('cellChart',cell.map(x=>x.kpi),cell.map(x=>x.pre),cell.map(x=>x.post));renderCellSuccess();renderTrendChart();
 let improved=all.filter(x=>x.status==='Improved').length,declined=all.filter(x=>x.status==='Deteriorated').length,other=all.length-improved-declined;let msg=all.length?`Assessment based on ${all.length} KPI-level results: ${improved} improved, ${declined} deteriorated and ${other} unchanged/below threshold. This is a descriptive summary, not an automatic trial acceptance decision. Review critical KPI guardrails, sample coverage, traffic mix, statistical significance and feature-specific acceptance criteria before concluding.`:'Add data to generate a trial assessment.';$('assessment').textContent=msg;renderAcceptance();}
-function render(){renderRows();renderDashboard()}
+function render(){renderRows();renderDashboard();saveWorkspace()}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function loadSample(){records=[
 {level:'Network',cell:'',category:'Throughput',kpi:'DL User Throughput',unit:'Mbps',direction:'higher',pre:45,post:52,threshold:null},
@@ -453,6 +493,12 @@ function downloadBlob(content,name,type){let a=document.createElement('a'),url=U
 function makePrompt(){let net=aggregateNetwork(),cell=aggregateCell();let payload={trial:setup(),acceptanceDecision:acceptanceEvaluation(),networkResults:net.map(r=>({kpi:r.kpi,category:r.category,unit:r.unit,direction:r.direction,role:r.role||'Monitor',pre:r.pre,post:r.post,changePct:r.change,status:r.status})),cellLevelUnweightedMeans:cell.map(r=>({kpi:r.kpi,cells:r.cells,unit:r.unit,direction:r.direction,meanPre:r.pre,meanPost:r.post,meanChangePct:r.change,status:r.status})),observations:val('observations')};$('aiPrompt').value=`Act as a senior 4G/5G RAN performance and feature-trial analysis expert. Analyse the following trial dataset.\\n\\nTASKS\\n1. Summarise the trial outcome without overstating causality.\\n2. Interpret each KPI according to its higher-is-better/lower-is-better direction.\\n3. Identify conflicting KPI movements and potential trade-offs.\\n4. Highlight missing evidence needed to validate the result (traffic mix, sample size, cell consistency, counter definitions, configuration changes, statistical significance, busy-hour comparability).\\n5. Suggest targeted follow-up checks and engineering investigations.\\n6. Draft a concise management summary and a technical conclusion.\\n7. Do not invent root causes. Label possible explanations as hypotheses and state what evidence would confirm them.\\n8. Do not declare trial acceptance unless explicit acceptance criteria and sufficient evidence are provided.\\n\\nMETHODOLOGY CAVEAT: Cell-level means below are unweighted descriptive means of the entered cells. They are not network-weighted KPIs. Network-level results are separate direct inputs.\\n\\nTRIAL DATA (JSON)\\n${JSON.stringify(payload,null,2)}\\n\\nReturn a structured report with Executive Summary, KPI Findings, Risks/Limitations, Recommended Investigations and Suggested Next Steps.`}
 async function copyPrompt(){if(!$('aiPrompt').value)makePrompt();try{await navigator.clipboard.writeText($('aiPrompt').value);alert('AI analysis prompt copied.')}catch(e){$('aiPrompt').select();document.execCommand('copy');alert('AI analysis prompt copied.')}} 
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab,.panel').forEach(x=>x.classList.remove('active'));b.classList.add('active');$(b.dataset.tab).classList.add('active');if(b.dataset.tab==='dashboard'){renderDashboard();renderTrendChart()}}));
+const restored=restoreWorkspace();
+PERSISTED_FIELDS.forEach(id=>{
+ const el=$(id);
+ if(el){el.addEventListener('input',()=>saveWorkspace());el.addEventListener('change',()=>saveWorkspace());}
+});
 render();
+if(!restored)saveWorkspace(true);
 </script>
 </body></html>
