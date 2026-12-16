@@ -49,8 +49,9 @@ th{background:#edf4fc;color:#38516f}
 @keyframes panelIn{from{opacity:.65;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 .rank-preview{border:1px solid #dce7f4;border-radius:11px;overflow:hidden;background:#fff}
 .rank-preview-head{padding:10px 13px;background:linear-gradient(90deg,#eaf3ff,#effafc);font-size:12px;font-weight:750;color:#24476c}
-.rank-details{margin-top:12px;border:1px solid #d8e3f1;border-radius:11px;background:#fbfdff;overflow:hidden}
-.rank-details summary{cursor:pointer;list-style:none;padding:13px 15px;font-size:13px;font-weight:750;color:#1d4ed8;background:linear-gradient(90deg,#eff6ff,#f0fdfa)}
+.rank-details{margin-top:12px;border:1px solid #d8e3f1;border-radius:11px;background:#fbfdff;overflow:hidden;display:flex;flex-direction:column}
+.rank-details summary{order:2;cursor:pointer;list-style:none;padding:13px 15px;font-size:13px;font-weight:750;color:#1d4ed8;background:linear-gradient(90deg,#eff6ff,#f0fdfa)}
+.rank-details-content{order:1}
 .rank-details summary::-webkit-details-marker{display:none}
 .rank-details summary:after{content:"＋";float:right;font-size:16px}
 .rank-details[open] summary:after{content:"−"}
@@ -299,18 +300,20 @@ function renderRows(){
  observationPage=Math.min(observationPage,pages-1);
  const rowHtml=r=>{let c=calc(r);return `<tr><td>${r.level}</td><td>${esc(r.cell||'—')}</td><td>${esc(r.category)}</td><td>${esc(r.kpi)}</td><td>${esc(r.unit)}</td><td>${r.direction}</td><td>${esc(r.role||'Monitor')}</td><td>${fmt(r.pre)}</td><td>${fmt(r.post)}</td><td>${fmt(c.change)}%</td><td>${statusPill(c.status)}</td><td><button class="btn danger" style="padding:6px 9px" onclick="removeRecord(${r.id})">×</button></td></tr>`};
  $('dataTopRows').innerHTML=records.slice(0,5).map(rowHtml).join('')||'<tr><td colspan="12">No observations available.</td></tr>';
- const start=observationPage*TABLE_PAGE_SIZE,visible=records.slice(start,start+TABLE_PAGE_SIZE);
- $('dataRows').innerHTML=visible.map(rowHtml).join('');
- $('rowCount').textContent=`${total.toLocaleString()} observations · preview shows 5; full list ${total?start+1:0}–${Math.min(start+TABLE_PAGE_SIZE,total)}`;
- renderPager('observationPager',observationPage,pages,'changeObservationPage');
+ const remaining=Math.max(0,total-5),remainingPages=Math.max(1,Math.ceil(remaining/TABLE_PAGE_SIZE));
+ observationPage=Math.min(observationPage,remainingPages-1);
+ const start=5+observationPage*TABLE_PAGE_SIZE,visible=records.slice(start,start+TABLE_PAGE_SIZE);
+ $('dataRows').innerHTML=visible.map(rowHtml).join('')||'<tr><td colspan="12">No additional observations beyond the top five.</td></tr>';
+ $('rowCount').textContent=`${total.toLocaleString()} observations · preview shows 5; expandable list contains ${remaining.toLocaleString()} more`;
+ renderPager('observationPager',observationPage,remainingPages,'changeObservationPage');
  const details=$('observationsDetails');
- if(details)details.querySelector('summary').textContent='Show all KPI observations ('+total.toLocaleString()+' records)';
+ if(details)details.querySelector('summary').textContent='Show remaining KPI observations ('+remaining.toLocaleString()+' more)';
 }
 function renderPager(id,page,pages,handler){
  const el=$(id);if(!el)return;
  el.innerHTML=`<span class="small">Page ${page+1} of ${pages}</span><div class="actions"><button class="btn secondary" ${page===0?'disabled':''} onclick="${handler}(-1)">Previous</button><button class="btn secondary" ${page>=pages-1?'disabled':''} onclick="${handler}(1)">Next</button></div>`;
 }
-function changeObservationPage(delta){observationPage=Math.max(0,Math.min(Math.ceil(records.length/TABLE_PAGE_SIZE)-1,observationPage+delta));renderRows();}
+function changeObservationPage(delta){const remaining=Math.max(0,records.length-5);observationPage=Math.max(0,Math.min(Math.max(0,Math.ceil(remaining/TABLE_PAGE_SIZE)-1),observationPage+delta));renderRows();}
 function aggregateCell(){let groups={};records.filter(r=>r.level==='Cell').forEach(r=>{let key=r.kpi+'|'+r.direction+'|'+r.unit;groups[key]??={kpi:r.kpi,direction:r.direction,unit:r.unit,category:r.category,pre:[],post:[],cells:new Set(),thresholds:[]};groups[key].pre.push(r.pre);groups[key].post.push(r.post);groups[key].cells.add(r.cell);if(r.threshold!==null)groups[key].thresholds.push(r.threshold)});return Object.values(groups).map(g=>{let pre=g.pre.reduce((a,b)=>a+b,0)/g.pre.length,post=g.post.reduce((a,b)=>a+b,0)/g.post.length;let threshold=g.thresholds.length?g.thresholds.reduce((a,b)=>a+b,0)/g.thresholds.length:Number(val('threshold'))||0;let c=calc({pre,post,direction:g.direction,threshold});return {...g,pre,post,cells:g.cells.size,change:c.change,status:c.status}})}
 function aggregateNetwork(){return records.filter(r=>r.level==='Network').map(r=>({...r,...calc(r)}))}
 function renderTable(target,arr,cell=false){$(target).innerHTML=arr.map(r=>cell?`<tr><td>${esc(r.kpi)}</td><td>${r.cells}</td><td>${fmt(r.pre)} ${esc(r.unit)}</td><td>${fmt(r.post)} ${esc(r.unit)}</td><td>${fmt(r.change)}%</td><td>${r.direction}</td><td>${statusPill(r.status)}</td></tr>`:`<tr><td>${esc(r.kpi)}</td><td>${esc(r.category)}</td><td>${fmt(r.pre)} ${esc(r.unit)}</td><td>${fmt(r.post)} ${esc(r.unit)}</td><td>${fmt(r.change)}%</td><td>${r.direction}</td><td>${statusPill(r.status)}</td></tr>`).join('')||'<tr><td colspan="7">No records available.</td></tr>'}
@@ -352,22 +355,22 @@ function renderCellRanking(){
   cellRankingCache={filter,rows};
   cellRankingPage=0;
  }
- const rows=cellRankingCache.rows,total=rows.length,pages=Math.max(1,Math.ceil(total/TABLE_PAGE_SIZE));
+ const rows=cellRankingCache.rows,total=rows.length,remaining=Math.max(0,total-5),pages=Math.max(1,Math.ceil(remaining/TABLE_PAGE_SIZE));
  cellRankingPage=Math.min(cellRankingPage,pages-1);
  const rowHtml=r=>`<tr><td>${esc(r.kpi)}</td><td>${esc(r.cell)}</td><td>${fmt(r.pre)} ${esc(r.unit)}</td><td>${fmt(r.post)} ${esc(r.unit)}</td><td>${fmt(r.change)}%</td><td>${fmt(r.directional)}%</td><td>${statusPill(r.status)}</td></tr>`;
  $('cellRankingTopRows').innerHTML=rows.slice(0,5).map(rowHtml).join('')||'<tr><td colspan="7">No cell-level records available.</td></tr>';
- const start=cellRankingPage*TABLE_PAGE_SIZE;
- $('cellRankingRows').innerHTML=rows.slice(start,start+TABLE_PAGE_SIZE).map(rowHtml).join('')||'<tr><td colspan="7">No cell-level records available.</td></tr>';
+ const start=5+cellRankingPage*TABLE_PAGE_SIZE;
+ $('cellRankingRows').innerHTML=rows.slice(start,start+TABLE_PAGE_SIZE).map(rowHtml).join('')||'<tr><td colspan="7">No additional cell records beyond the top five.</td></tr>';
  $('cellRankingPager')&&renderPager('cellRankingPager',cellRankingPage,pages,'changeCellRankingPage');
  const details=$('cellRankingDetails');
- if(details)details.querySelector('summary').textContent='Show all cell records and rankings ('+total.toLocaleString()+' records)';
+ if(details)details.querySelector('summary').textContent='Show remaining cell records and rankings ('+remaining.toLocaleString()+' more)';
 }
-function changeCellRankingPage(delta){cellRankingPage=Math.max(0,Math.min(Math.ceil((cellRankingCache?.rows.length||0)/TABLE_PAGE_SIZE)-1,cellRankingPage+delta));renderCellRankingPageOnly();}
+function changeCellRankingPage(delta){const remaining=Math.max(0,(cellRankingCache?.rows.length||0)-5);cellRankingPage=Math.max(0,Math.min(Math.max(0,Math.ceil(remaining/TABLE_PAGE_SIZE)-1),cellRankingPage+delta));renderCellRankingPageOnly();}
 function renderCellRankingPageOnly(){
- const rows=cellRankingCache?.rows||[],total=rows.length,pages=Math.max(1,Math.ceil(total/TABLE_PAGE_SIZE));
+ const rows=cellRankingCache?.rows||[],total=rows.length,remaining=Math.max(0,total-5),pages=Math.max(1,Math.ceil(remaining/TABLE_PAGE_SIZE));
  cellRankingPage=Math.min(cellRankingPage,pages-1);
- const start=cellRankingPage*TABLE_PAGE_SIZE;
- $('cellRankingRows').innerHTML=rows.slice(start,start+TABLE_PAGE_SIZE).map(r=>`<tr><td>${esc(r.kpi)}</td><td>${esc(r.cell)}</td><td>${fmt(r.pre)} ${esc(r.unit)}</td><td>${fmt(r.post)} ${esc(r.unit)}</td><td>${fmt(r.change)}%</td><td>${fmt(r.directional)}%</td><td>${statusPill(r.status)}</td></tr>`).join('')||'<tr><td colspan="7">No cell-level records available.</td></tr>';
+ const start=5+cellRankingPage*TABLE_PAGE_SIZE;
+ $('cellRankingRows').innerHTML=rows.slice(start,start+TABLE_PAGE_SIZE).map(r=>`<tr><td>${esc(r.kpi)}</td><td>${esc(r.cell)}</td><td>${fmt(r.pre)} ${esc(r.unit)}</td><td>${fmt(r.post)} ${esc(r.unit)}</td><td>${fmt(r.change)}%</td><td>${fmt(r.directional)}%</td><td>${statusPill(r.status)}</td></tr>`).join('')||'<tr><td colspan="7">No additional cell records beyond the top five.</td></tr>';
  renderPager('cellRankingPager',cellRankingPage,pages,'changeCellRankingPage');
 }
 function renderCellSuccess(){cellRankingCache=null;let rows=cellRecordsWithCalc(),improved=rows.filter(r=>r.status==='Improved').length,declined=rows.filter(r=>r.status==='Deteriorated').length,other=rows.length-improved-declined;$('cellRecordCount').textContent=rows.length;$('cellImprovedCount').textContent=improved;$('cellDeclinedCount').textContent=declined;$('cellOtherCount').textContent=other;let groups={};rows.forEach(r=>{let k=r.kpi+'|'+r.direction+'|'+r.unit;groups[k]??={kpi:r.kpi,total:0,improved:0,declined:0,other:0};let g=groups[k];g.total++;if(r.status==='Improved')g.improved++;else if(r.status==='Deteriorated')g.declined++;else g.other++;});let list=Object.values(groups);$('cellDistributionRows').innerHTML=list.map(g=>`<tr><td>${esc(g.kpi)}</td><td>${g.total}</td><td>${g.improved}</td><td>${g.declined}</td><td>${g.other}</td><td>${(g.improved/g.total*100).toFixed(1)}%</td></tr>`).join('')||'<tr><td colspan="6">No cell-level records available.</td></tr>';let filter=$('cellRankFilter'),current=filter.value,names=[...new Set(rows.map(r=>r.kpi))].sort();filter.innerHTML='<option value="all">All KPIs</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');if(names.includes(current))filter.value=current;renderCellRanking();}
@@ -429,20 +432,22 @@ function renderGuardrailInvestigation(){
  const rows=all.filter(r=>(selectedKpi==='all'||r.kpi===selectedKpi)&&(selectedSeverity==='all'||r.severity===selectedSeverity)&&(!search||r.cell.toLowerCase().includes(search)));
  const pages=Math.max(1,Math.ceil(rows.length/TABLE_PAGE_SIZE));
  guardrailInvestigationPage=Math.min(guardrailInvestigationPage,pages-1);
- const start=guardrailInvestigationPage*TABLE_PAGE_SIZE;
+ const remaining=Math.max(0,rows.length-5),remainingPages=Math.max(1,Math.ceil(remaining/TABLE_PAGE_SIZE));
+ guardrailInvestigationPage=Math.min(guardrailInvestigationPage,remainingPages-1);
+ const start=5+guardrailInvestigationPage*TABLE_PAGE_SIZE;
  $('guardrailInvestigationSummary').textContent=rows.length.toLocaleString()+' matching failures · '+all.length.toLocaleString()+' total failed guardrail records. Sorted by largest adverse movement first.';
  const rowHtml=r=>'<tr><td>'+esc(r.level)+'</td><td>'+esc(r.cell||'—')+'</td><td>'+esc(r.kpi)+'</td><td>'+fmt(r.pre)+' '+esc(r.unit)+'</td><td>'+fmt(r.post)+' '+esc(r.unit)+'</td><td>'+fmt(r.change)+'%</td><td>'+fmt(r.adverse)+'%</td><td>'+severityPill(r.severity)+'</td></tr>';
  $('guardrailTopRows').innerHTML=rows.slice(0,5).map(rowHtml).join('')||'<tr><td colspan="8">No matching guardrail failures.</td></tr>';
- $('guardrailInvestigationRows').innerHTML=rows.slice(start,start+TABLE_PAGE_SIZE).map(rowHtml).join('')||'<tr><td colspan="8">No matching guardrail failures.</td></tr>';
- renderPager('guardrailInvestigationPager',guardrailInvestigationPage,pages,'changeGuardrailInvestigationPage');
- const details=$('guardrailAllDetails');if(details)details.querySelector('summary').textContent='Show all failed guardrail records ('+rows.length.toLocaleString()+' matching)';
+ $('guardrailInvestigationRows').innerHTML=rows.slice(start,start+TABLE_PAGE_SIZE).map(rowHtml).join('')||'<tr><td colspan="8">No additional failed guardrail records beyond the top five.</td></tr>';
+ renderPager('guardrailInvestigationPager',guardrailInvestigationPage,remainingPages,'changeGuardrailInvestigationPage');
+ const details=$('guardrailAllDetails');if(details)details.querySelector('summary').textContent='Show remaining failed guardrail records ('+remaining.toLocaleString()+' more)';
 }
 function changeGuardrailInvestigationPage(delta){
  const total=guardrailInvestigationRows().filter(r=>{
   const k=val('guardrailKpiFilter'),sev=val('guardrailSeverityFilter'),q=val('guardrailSearch').trim().toLowerCase();
   return (k==='all'||r.kpi===k)&&(sev==='all'||r.severity===sev)&&(!q||r.cell.toLowerCase().includes(q));
  }).length;
- guardrailInvestigationPage=Math.max(0,Math.min(Math.ceil(total/TABLE_PAGE_SIZE)-1,guardrailInvestigationPage+delta));
+ guardrailInvestigationPage=Math.max(0,Math.min(Math.max(0,Math.ceil(Math.max(0,total-5)/TABLE_PAGE_SIZE)-1),guardrailInvestigationPage+delta));
  renderGuardrailInvestigation();
 }
 function exportGuardrailInvestigation(){
